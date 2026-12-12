@@ -32,7 +32,12 @@ npm run dev
 - Obras concluídas vão para a galeria com nota de qualidade. Tudo fica salvo neste navegador.
 - As regras do jogo ficam em `src/data.js` (pedras, ferramentas, etapas) e `src/engine.js` (cálculo de cada golpe).
 
-**Limitações do beta:** a peça 3D ainda é um bloco estilizado que muda de textura, brilho e volume, mas não ganha a forma do busto, da águia ou do vaso; a transformação detalhada em esculturas reconhecíveis será desenvolvida em seguida. O salvamento é local e não sincroniza entre dispositivos. As ideias documentadas para carreira, força, encomendas e múltiplas profissões representam planejamento, não funcionalidades já implementadas.
+### Beta 0.3 — a peça ganha forma
+- O bloco vira busto, águia ou vaso de verdade: cada obra é uma forma procedural (`src/sculpt.js`) e a malha é refeita a cada golpe num Web Worker (`src/sculptWorker.js`).
+- No desbaste aparecem as marcas do ponteiro, na forma geral surgem os volumes, nos detalhes aparecem rosto, bico, asas e alças, e o polimento dá brilho. Lascas abrem buracos visíveis na pedra.
+- Versão instalável (PWA): no celular, abra o link e use **Instalar** ou "Adicionar à tela inicial". O jogo abre offline e busca a versão nova sozinho quando houver internet.
+
+**Limitações do beta:** as obras são formas simplificadas; a transformação detalhada em esculturas reconhecíveis será desenvolvida em seguida. O salvamento é local e não sincroniza entre dispositivos. As ideias documentadas para carreira, força, encomendas e múltiplas profissões representam planejamento, não funcionalidades já implementadas.
 
 ## Publicação
 O workflow em `.github/workflows/deploy.yml` publica automaticamente o build no GitHub Pages quando houver push na branch `main`. Ative GitHub Pages nas configurações do repositório, selecionando **GitHub Actions** como fonte, se ainda não estiver habilitado.

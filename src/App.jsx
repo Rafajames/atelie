@@ -2,11 +2,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
-import { Hammer, RotateCcw, Play, Pause, Gem, Save, Info, Award, X } from 'lucide-react';
+import { Hammer, RotateCcw, Play, Pause, Gem, Save, Info, Award, X, Download } from 'lucide-react';
 import { materials, projects, tools, stages, MAX_CRACKS } from './data.js';
 import { newPiece, strike, autoChoice, forceWindow, stageIndexAt, getMaterial, getTool, grade } from './engine.js';
 
 const KEY = 'atelie-save-v2';
+const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+// Botão "Instalar" quando o navegador permite (Android/Chrome e computador).
+function useInstall() {
+  const [prompt, setPrompt] = useState(null);
+  const [installed, setInstalled] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+  useEffect(() => {
+    const onPrompt = e => { e.preventDefault(); setPrompt(e); };
+    const onInstalled = () => { setInstalled(true); setPrompt(null); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
+  const install = async () => { if (!prompt) return; prompt.prompt(); await prompt.userChoice.catch(() => {}); setPrompt(null); };
+  return { canInstall: !!prompt && !installed, installed, install };
+}
 
 function load() {
   try {
@@ -86,9 +102,40 @@ function useStoneTexture(material, cracks, chips) {
   }, [material, cracks, chips]);
 }
 
+// A malha da escultura é gerada num worker para não travar o toque no celular.
+function useSculpture(projectId, progress, chips) {
+  const [geometry, setGeometry] = useState(null);
+  const worker = useRef(null);
+  const last = useRef(0);
+  useEffect(() => {
+    const w = new Worker(new URL('./sculptWorker.js', import.meta.url), { type: 'module' });
+    w.onmessage = e => {
+      const { id, positions, indices, uvs } = e.data;
+      if (id !== last.current) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setIndex(new THREE.BufferAttribute(indices, 1));
+      g.computeVertexNormals();
+      setGeometry(old => { old?.dispose(); return g; });
+    };
+    worker.current = w;
+    return () => w.terminate();
+  }, []);
+  // Arredonda o progresso para não gerar malha nova a cada fração.
+  const step = Math.round(progress * 2) / 2;
+  useEffect(() => {
+    const id = ++last.current;
+    const res = window.innerWidth < 600 ? 60 : 72;
+    worker.current?.postMessage({ id, projectId, progress: step, chips, res });
+  }, [projectId, step, chips]);
+  return geometry;
+}
+
 function Stone({ piece, hitTick }) {
   const material = getMaterial(piece.materialId);
   const map = useStoneTexture(material, piece.cracks, piece.chips);
+  const geometry = useSculpture(piece.projectId, piece.progress, piece.chips);
   const group = useRef();
   const shake = useRef(0);
   useEffect(() => { if (hitTick) shake.current = 1; }, [hitTick]);
@@ -101,24 +148,19 @@ function Stone({ piece, hitTick }) {
   });
   const p = piece.progress;
   const polish = Math.max(0, (p - 85) / 15);
-  const roughness = THREE.MathUtils.lerp(0.92, 1 - material.finish * 0.85, polish);
-  // A peça perde volume no desbaste e fica mais lisa (mais subdivisões) conforme avança.
-  const detail = p < 30 ? 1 : p < 60 ? 2 : p < 85 ? 3 : 5;
-  const sx = 1 - Math.min(p, 60) * 0.0045;
-  const sy = 1 - Math.min(p, 30) * 0.002;
+  const roughness = THREE.MathUtils.lerp(0.9, 1 - material.finish * 0.85, polish);
   return <group ref={group}>
-    <mesh castShadow scale={[sx, sy, sx]} rotation={piece.broken ? [0.15, 0, 0.35] : [0, 0, 0]}>
-      <dodecahedronGeometry key={detail} args={[1.12, detail]} />
-      <meshStandardMaterial map={map} roughness={roughness} metalness={0.02} flatShading={p < 30} />
-    </mesh>
+    {geometry && <mesh geometry={geometry} castShadow receiveShadow rotation={piece.broken ? [0.12, 0, 0.3] : [0, 0, 0]}>
+      <meshStandardMaterial key={p < 30 ? 'flat' : 'smooth'} map={map} roughness={roughness} metalness={0.02} flatShading={p < 30} />
+    </mesh>}
     <mesh position={[0, -1.23, 0]} receiveShadow><cylinderGeometry args={[1.35, 1.45, .22, 48]} /><meshStandardMaterial color="#5a4634" /></mesh>
   </group>;
 }
 
 function Scene({ piece, hitTick }) {
-  return <Canvas camera={{ position: [3.5, 2.4, 4.5], fov: 38 }} shadows dpr={[1, 1.5]}>
+  return <Canvas camera={{ position: [2.9, 1.7, 3.9], fov: 38 }} shadows dpr={[1, 1.5]}>
     <color attach="background" args={['#25221d']} /><ambientLight intensity={1.1} /><directionalLight position={[4, 6, 4]} intensity={2.4} castShadow />
-    <Stone piece={piece} hitTick={hitTick} /><ContactShadows position={[0, -1.35, 0]} opacity={.45} scale={5} blur={2.5} /><OrbitControls enablePan={false} minDistance={3} maxDistance={8} />
+    <Stone piece={piece} hitTick={hitTick} /><ContactShadows position={[0, -1.35, 0]} opacity={.45} scale={5} blur={2.5} /><OrbitControls target={[0, -0.2, 0]} enablePan={false} minDistance={2.4} maxDistance={8} />
   </Canvas>;
 }
 
@@ -136,6 +178,7 @@ function Bars({ value, max = 5 }) {
 
 export default function App() {
   const [initial] = useState(load);
+  const { canInstall, install } = useInstall();
   const [piece, setPiece] = useState(initial.piece);
   const [skill, setSkill] = useState(initial.skill);
   const [gallery, setGallery] = useState(initial.gallery);
@@ -244,7 +287,7 @@ export default function App() {
   const toolFits = tool.effect[si] >= 0.9 ? 'good' : tool.effect[si] === 0 ? 'bad' : 'meh';
 
   return <main className="shell">
-    <header className="top"><div className="brand"><span className="mark"><Gem size={19} /></span><span>ATELIÊ<small>OFICINA DE ESCULTURA</small></span></div><div className="topmeta"><i /> BETA 0.2 · PEDRA <span><Save size={14} /> Salvamento local</span></div></header>
+    <header className="top"><div className="brand"><span className="mark"><Gem size={19} /></span><span>ATELIÊ<small>OFICINA DE ESCULTURA</small></span></div><div className="topmeta"><i /> BETA {VERSION} · PEDRA {canInstall ? <button className="install" onClick={install}><Download size={14} /> Instalar</button> : <span><Save size={14} /> Salvamento local</span>}</div></header>
     <section className="intro"><div><label>SEU ESPAÇO CRIATIVO</label><h1>Da matéria à <em>obra.</em></h1><p>Escolha a pedra, sinta a força de cada golpe e leve a peça do bloco bruto ao polimento.</p></div><div className="level"><label>PROFICIÊNCIA</label><strong>{Math.floor(skill)} <small>/ 5</small></strong><div className="track"><i style={{ width: (skill >= 5 ? 100 : skill % 1 * 100) + '%' }} /></div><small>{skill < 2 ? 'Aprendiz' : skill < 3 ? 'Iniciante' : skill < 4 ? 'Artesão' : skill < 5 ? 'Especialista' : 'Mestre'}</small></div></section>
     <section className="workspace">
       <div className="scenePanel">
