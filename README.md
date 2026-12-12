@@ -24,14 +24,20 @@ npm install
 npm run dev
 ```
 
-### Controles atuais
-- Arraste a cena para girar a peça.
-- Escolha uma ferramenta disponível.
-- No modo manual, aplique a ferramenta para avançar.
-- No modo automático, inicie ou pause o trabalho.
-- O progresso e a proficiência ficam salvos neste navegador.
+### Beta 0.2 — pedra
+- Cinco pedras com comportamento próprio: Mármore Carrara, Mármore Nero Marquina, Mármore Rosa Estremoz, Pedra-sabão e Granito Cinza (dureza, fragilidade e brilho final diferentes).
+- A obra passa por quatro etapas: desbaste, forma geral, detalhes e polimento. Cada etapa tem a ferramenta certa e uma faixa de força recomendada.
+- Segure o botão de golpe (ou a barra de espaço no computador) para carregar a força e solte dentro da faixa clara. Força demais pode lascar ou trincar a pedra; três trincas quebram a peça.
+- O modo automático deixa o artesão trabalhar sozinho, errando mais quando a proficiência é baixa.
+- Obras concluídas vão para a galeria com nota de qualidade. Tudo fica salvo neste navegador.
+- As regras do jogo ficam em `src/data.js` (pedras, ferramentas, etapas) e `src/engine.js` (cálculo de cada golpe).
 
-**Limitações da versão 0.1:** a peça 3D ainda é um bloco estilizado; a transformação detalhada em esculturas reconhecíveis será desenvolvida em seguida. O salvamento é local e não sincroniza entre dispositivos. As ideias documentadas para carreira, força, encomendas e múltiplas profissões representam planejamento, não funcionalidades já implementadas.
+### Beta 0.3 — a peça ganha forma
+- O bloco vira busto, águia ou vaso de verdade: cada obra é uma forma procedural (`src/sculpt.js`) e a malha é refeita a cada golpe num Web Worker (`src/sculptWorker.js`).
+- No desbaste aparecem as marcas do ponteiro, na forma geral surgem os volumes, nos detalhes aparecem rosto, bico, asas e alças, e o polimento dá brilho. Lascas abrem buracos visíveis na pedra.
+- Versão instalável (PWA): no celular, abra o link e use **Instalar** ou "Adicionar à tela inicial". O jogo abre offline e busca a versão nova sozinho quando houver internet.
+
+**Limitações do beta:** as obras são formas simplificadas; a transformação detalhada em esculturas reconhecíveis será desenvolvida em seguida. O salvamento é local e não sincroniza entre dispositivos. As ideias documentadas para carreira, força, encomendas e múltiplas profissões representam planejamento, não funcionalidades já implementadas.
 
 ## Publicação
 O workflow em `.github/workflows/deploy.yml` publica automaticamente o build no GitHub Pages quando houver push na branch `main`. Ative GitHub Pages nas configurações do repositório, selecionando **GitHub Actions** como fonte, se ainda não estiver habilitado.
