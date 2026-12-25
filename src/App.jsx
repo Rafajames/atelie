@@ -1,329 +1,286 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
-import * as THREE from 'three';
-import { Hammer, RotateCcw, Play, Pause, Gem, Save, Info, Award, X, Download } from 'lucide-react';
-import { materials, projects, tools, stages, MAX_CRACKS } from './data.js';
-import { newPiece, strike, autoChoice, forceWindow, stageIndexAt, getMaterial, getTool, grade } from './engine.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { som } from './atelier/som.js';
+import { acharObra, acharPedra, carregarMotor, conceito, ETAPAS, FERRAMENTAS, obras } from './ui/motor.js';
+import { bancada, fotos, gravarAjustes, gravarCarreira, gravarJogo, lerAjustes, lerCarreira, lerJogo } from './ui/guardar.js';
+import { Tintas } from './ui/icones.jsx';
+import { Botao, Folha, Titulo } from './ui/partes.jsx';
+import Inicio from './ui/Inicio.jsx';
+import NovaObra from './ui/NovaObra.jsx';
+import Bancada from './ui/Bancada.jsx';
+import Resultado, { Novidades } from './ui/Resultado.jsx';
+import Galeria from './ui/Galeria.jsx';
+import Aprendizado, { andamento, Escuta, FalaDoMestre, LicaoCumprida, proximaLicao } from './molde/Aprendizado.jsx';
+import { lessons, levelTitles, PASS_SCORE, techniques } from './molde/moldeData.js';
+import { getMolde, levelFromXp, stars } from './molde/moldeEngine.js';
 
-const KEY = 'atelie-save-v2';
-const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+const VERSAO = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+const TODAS = FERRAMENTAS.map(f => f.id);
+const LARGA = '(min-width:900px),(orientation:landscape) and (max-height:560px)'; // a mesma regra do style.css
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
-// Botão "Instalar" quando o navegador permite (Android/Chrome e computador).
-function useInstall() {
-  const [prompt, setPrompt] = useState(null);
-  const [installed, setInstalled] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+// Botão "Instalar", quando o navegador permite (Android e computador).
+function useInstalar() {
+  const [pedido, setPedido] = useState(null);
   useEffect(() => {
-    const onPrompt = e => { e.preventDefault(); setPrompt(e); };
-    const onInstalled = () => { setInstalled(true); setPrompt(null); };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+    const guarda = e => { e.preventDefault(); setPedido(e); }, feito = () => setPedido(null);
+    window.addEventListener('beforeinstallprompt', guarda); window.addEventListener('appinstalled', feito);
+    return () => { window.removeEventListener('beforeinstallprompt', guarda); window.removeEventListener('appinstalled', feito); };
   }, []);
-  const install = async () => { if (!prompt) return; prompt.prompt(); await prompt.userChoice.catch(() => {}); setPrompt(null); };
-  return { canInstall: !!prompt && !installed, installed, install };
-}
-
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.piece) return s;
-  } catch { /* save corrompido: começa do zero */ }
-  return { piece: newPiece('carrara', 'bust'), skill: 1, gallery: [] };
-}
-
-// Gerador pseudoaleatório com semente, para os veios ficarem iguais a cada recarga.
-function seeded(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-
-function useStoneTexture(material, cracks, chips) {
-  return useMemo(() => {
-    const size = 512;
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d');
-    const r = seeded(material.id.length * 7919 + 13);
-    g.fillStyle = material.color;
-    g.fillRect(0, 0, size, size);
-    if (material.speckled) {
-      for (let i = 0; i < 9000; i++) {
-        const v = r();
-        g.fillStyle = v < 0.45 ? '#2b2a28' : v < 0.7 ? '#d9d6d0' : '#6f6a64';
-        g.globalAlpha = 0.55 + r() * 0.4;
-        g.fillRect(r() * size, r() * size, 1 + r() * 3, 1 + r() * 3);
-      }
-      g.globalAlpha = 1;
-    } else {
-      const n = Math.round(6 + material.veins * 14);
-      for (let i = 0; i < n; i++) {
-        g.strokeStyle = material.vein;
-        g.globalAlpha = 0.18 + r() * material.veins * 0.6;
-        g.lineWidth = 0.6 + r() * 2.4;
-        g.beginPath();
-        let x = r() * size, y = 0;
-        g.moveTo(x, y);
-        while (y < size) {
-          x += (r() - 0.5) * 70;
-          y += 20 + r() * 40;
-          g.lineTo(x, y);
-        }
-        g.stroke();
-      }
-      g.globalAlpha = 1;
-    }
-    // Trincas: linhas escuras e quebradas.
-    const rc = seeded(991 + cracks);
-    for (let i = 0; i < cracks; i++) {
-      g.strokeStyle = '#120f0c';
-      g.globalAlpha = 0.85;
-      g.lineWidth = 3;
-      g.beginPath();
-      let x = 120 + rc() * 270, y = 60 + rc() * 120;
-      g.moveTo(x, y);
-      for (let k = 0; k < 9; k++) { x += (rc() - 0.5) * 60; y += 18 + rc() * 22; g.lineTo(x, y); }
-      g.stroke();
-    }
-    // Lascas: manchas claras de pedra exposta.
-    const rl = seeded(313 + chips);
-    for (let i = 0; i < chips; i++) {
-      g.fillStyle = '#ffffff';
-      g.globalAlpha = 0.25;
-      g.beginPath();
-      g.ellipse(rl() * size, rl() * size, 10 + rl() * 16, 6 + rl() * 10, rl() * 3, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }, [material, cracks, chips]);
-}
-
-// A malha da escultura é gerada num worker para não travar o toque no celular.
-function useSculpture(projectId, progress, chips) {
-  const [geometry, setGeometry] = useState(null);
-  const worker = useRef(null);
-  const last = useRef(0);
-  useEffect(() => {
-    const w = new Worker(new URL('./sculptWorker.js', import.meta.url), { type: 'module' });
-    w.onmessage = e => {
-      const { id, positions, indices, uvs } = e.data;
-      if (id !== last.current) return;
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      g.setIndex(new THREE.BufferAttribute(indices, 1));
-      g.computeVertexNormals();
-      setGeometry(old => { old?.dispose(); return g; });
-    };
-    worker.current = w;
-    return () => w.terminate();
-  }, []);
-  // Arredonda o progresso para não gerar malha nova a cada fração.
-  const step = Math.round(progress * 2) / 2;
-  useEffect(() => {
-    const id = ++last.current;
-    const res = window.innerWidth < 600 ? 60 : 72;
-    worker.current?.postMessage({ id, projectId, progress: step, chips, res });
-  }, [projectId, step, chips]);
-  return geometry;
-}
-
-function Stone({ piece, hitTick }) {
-  const material = getMaterial(piece.materialId);
-  const map = useStoneTexture(material, piece.cracks, piece.chips);
-  const geometry = useSculpture(piece.projectId, piece.progress, piece.chips);
-  const group = useRef();
-  const shake = useRef(0);
-  useEffect(() => { if (hitTick) shake.current = 1; }, [hitTick]);
-  useFrame((_, dt) => {
-    if (!group.current) return;
-    shake.current = Math.max(0, shake.current - dt * 5);
-    const s = shake.current * 0.04;
-    group.current.position.x = (Math.random() - 0.5) * s;
-    group.current.position.z = (Math.random() - 0.5) * s;
-  });
-  const p = piece.progress;
-  const polish = Math.max(0, (p - 85) / 15);
-  const roughness = THREE.MathUtils.lerp(0.9, 1 - material.finish * 0.85, polish);
-  return <group ref={group}>
-    {geometry && <mesh geometry={geometry} castShadow receiveShadow rotation={piece.broken ? [0.12, 0, 0.3] : [0, 0, 0]}>
-      <meshStandardMaterial key={p < 30 ? 'flat' : 'smooth'} map={map} roughness={roughness} metalness={0.02} flatShading={p < 30} />
-    </mesh>}
-    <mesh position={[0, -1.23, 0]} receiveShadow><cylinderGeometry args={[1.35, 1.45, .22, 48]} /><meshStandardMaterial color="#5a4634" /></mesh>
-  </group>;
-}
-
-function Scene({ piece, hitTick }) {
-  return <Canvas camera={{ position: [2.9, 1.7, 3.9], fov: 38 }} shadows dpr={[1, 1.5]}>
-    <color attach="background" args={['#25221d']} /><ambientLight intensity={1.1} /><directionalLight position={[4, 6, 4]} intensity={2.4} castShadow />
-    <Stone piece={piece} hitTick={hitTick} /><ContactShadows position={[0, -1.35, 0]} opacity={.45} scale={5} blur={2.5} /><OrbitControls target={[0, -0.2, 0]} enablePan={false} minDistance={2.4} maxDistance={8} />
-  </Canvas>;
-}
-
-function ForceMeter({ force, win }) {
-  return <div className="meter" aria-label="Força">
-    <div className="zone" style={{ left: win.lo + '%', width: (win.hi - win.lo) + '%' }} />
-    <div className="needle" style={{ left: force + '%' }} />
-    <span className="mlabel l">LEVE</span><span className="mlabel r">FORTE</span>
-  </div>;
-}
-
-function Bars({ value, max = 5 }) {
-  return <span className="bars">{Array.from({ length: max }, (_, i) => <i key={i} className={i < Math.round(value) ? 'on' : ''} />)}</span>;
+  return pedido && (async () => { pedido.prompt(); await pedido.userChoice.catch(() => {}); setPedido(null); });
 }
 
 export default function App() {
-  const [initial] = useState(load);
-  const { canInstall, install } = useInstall();
-  const [piece, setPiece] = useState(initial.piece);
-  const [skill, setSkill] = useState(initial.skill);
-  const [gallery, setGallery] = useState(initial.gallery);
-  const [toolId, setToolId] = useState('hammer');
-  const [mode, setMode] = useState('manual');
-  const [auto, setAuto] = useState(false);
-  const [force, setForce] = useState(0);
-  const [charging, setCharging] = useState(false);
-  const [hitTick, setHitTick] = useState(0);
-  const [notice, setNotice] = useState({ kind: 'info', text: 'Escolha a pedra e segure o botão de golpe para carregar a força.' });
-  const [infoMat, setInfoMat] = useState(null);
-  const charge = useRef({ start: 0, raf: 0, force: 0 });
-  const pieceRef = useRef(piece);
-  pieceRef.current = piece;
+  const palco = useRef(null), at = useRef(null), ouvir = useRef(() => {});
+  const [motor, setMotor] = useState('ligando'); // ligando | pronto | erro
+  const [tela, setTela] = useState('inicio'); // inicio | nova | bancada | resultado | galeria | mestre | escuta
+  const [ajustes, setAjustes] = useState(lerAjustes);
+  const [jogo, setJogo] = useState(lerJogo);
+  const [carreira, setCarreira] = useState(lerCarreira);
+  const [peca, setPeca] = useState(null); // a peça guardada, para o botão Continuar
+  const [sessao, setSessao] = useState(null);
+  const [estado, setEstado] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const [pede, setPede] = useState(''); // empurrãozinho no controle de força: 'subir' | 'descer'
+  const [pronta, setPronta] = useState(false);
+  const [quebrou, setQuebrou] = useState(false);
+  const [resultado, setResultado] = useState(null);
+  const [fala, setFala] = useState(false);
+  const [cumprida, setCumprida] = useState(null);
+  const [abaMestre, setAbaMestre] = useState('licoes');
+  const instalar = useInstalar();
 
-  const material = getMaterial(piece.materialId);
-  const project = projects.find(p => p.id === piece.projectId) || projects[0];
-  const tool = getTool(toolId);
-  const si = stageIndexAt(piece.progress);
-  const stage = stages[si];
-  const win = forceWindow(piece, skill);
-  const started = piece.progress > 0 || piece.hits > 0;
-  const finished = piece.done || piece.broken;
+  const vivo = useRef({}); // valores atuais para os ouvintes do motor
+  Object.assign(vivo.current, { tela, sessao, estado, ajustes, jogo, carreira, fala, cumprida, quebrou });
+  const aberta = useRef(null), mudou = useRef(false), inicioEtapas = useRef(null), usouMolde = useRef(false), tAviso = useRef(0), tPede = useRef(0), ultimoAviso = useRef(0), fechando = useRef(false);
 
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify({ piece, skill, gallery })); }, [piece, skill, gallery]);
+  const { level: nivelXp } = levelFromXp(carreira.xp);
+  const nivelMotor = Math.max(nivelXp, Math.round((jogo.skill - 1) * 2) + 1);
+  const licao = sessao?.licaoId ? lessons.find(l => l.id === sessao.licaoId) : null;
 
-  function apply(toolIdUsed, f) {
-    const res = strike(pieceRef.current, { toolId: toolIdUsed, force: f, skill });
-    setPiece(res.piece);
-    setSkill(s => Math.min(5, s + res.skillGain));
-    setHitTick(t => t + 1);
-    let text = res.event.text;
-    if (res.event.stageChanged && !res.piece.done) text += ` Etapa concluída: agora, ${stages[stageIndexAt(res.piece.progress)].name.toLowerCase()}.`;
-    setNotice({ kind: res.event.kind, text });
-    const buzz = { crack: [70, 40, 70], chip: 45, precise: 12, strong: 20 }[res.event.kind];
-    if (buzz && navigator.vibrate) navigator.vibrate(buzz);
-    if (res.piece.done && !pieceRef.current.done) {
-      setAuto(false);
-      setGallery(g => [{ id: Date.now(), project: project.name, material: material.name, materialId: material.id, quality: Math.round(res.piece.quality), grade: grade(res.piece.quality), chips: res.piece.chips, cracks: res.piece.cracks, date: new Date().toLocaleDateString('pt-BR') }, ...g].slice(0, 30));
-    }
-    if (res.piece.broken) setAuto(false);
-  }
+  useEffect(() => gravarAjustes(ajustes), [ajustes]);
+  useEffect(() => gravarJogo(jogo), [jogo]);
+  useEffect(() => gravarCarreira(carreira), [carreira]);
+  useEffect(() => { som.mudo(!ajustes.som); }, [ajustes.som]);
+  // Vibração desligada vale para o jogo inteiro, inclusive para o motor, que vibra por conta própria.
+  useEffect(() => { try { if (ajustes.vibrar) delete navigator.vibrate; else navigator.vibrate = () => false; } catch { /* navegador sem vibração */ } }, [ajustes.vibrar]);
 
-  // Segurar para carregar: a força sobe e desce em vaivém; ao soltar, o golpe sai.
-  function startCharge(e) {
-    e.preventDefault();
-    if (finished || auto) return;
-    if (e.pointerId !== undefined) e.currentTarget.setPointerCapture?.(e.pointerId);
-    charge.current.start = performance.now();
-    charge.current.force = 0;
-    setCharging(true);
-    const loop = now => {
-      const t = ((now - charge.current.start) / 1000) * tool.chargeSpeed * 100;
-      const v = t % 200;
-      charge.current.force = v <= 100 ? v : 200 - v;
-      setForce(charge.current.force);
-      charge.current.raf = requestAnimationFrame(loop);
+  // O navegador só libera o áudio depois de um toque.
+  useEffect(() => {
+    som.ambiente(true);
+    const liga = () => som.iniciar();
+    window.addEventListener('pointerdown', liga, true); window.addEventListener('pointerup', liga, true); window.addEventListener('keydown', liga, true);
+    return () => { window.removeEventListener('pointerdown', liga, true); window.removeEventListener('pointerup', liga, true); window.removeEventListener('keydown', liga, true); };
+  }, []);
+
+  // ---------- Motor 3D ----------
+  useEffect(() => {
+    let ativo = true, meu = null;
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', 'Bancada com a pedra'); palco.current.append(canvas);
+    (async () => {
+      const criar = await carregarMotor();
+      if (!ativo) return;
+      meu = await criar({ canvas, aoEvento: e => ouvir.current(e) });
+      if (!ativo) return meu.destruir();
+      at.current = meu;
+      const g = await bancada.ler();
+      if (!ativo) return;
+      if (g?.sessao && g.salvo) {
+        try { await meu.abrir({ ...paraAbrir(g.sessao), salvo: g.salvo }); aberta.current = g.sessao.chave; setPeca(g); }
+        catch (e) { console.warn('Ateliê: a peça guardada não abriu.', e); await mostruario(meu); }
+      } else await mostruario(meu);
+      meu.modo('girar');
+      if (ativo) setMotor('pronto');
+    })().catch(e => { console.error(e); if (ativo) setMotor('erro'); });
+    return () => { ativo = false; at.current = null; meu?.destruir(); canvas.remove(); };
+  }, []);
+
+  const paraAbrir = s => ({ obraId: s.obraId, pedraId: s.pedraId, nivel: nivelMotor, ferramentas: s.ferramentas, inicio: s.inicio || 'bloco' });
+  // Quem chega pela primeira vez vê uma obra já quase pronta no prato.
+  const mostruario = m => { aberta.current = 'mostruario'; return m.abrir({ obraId: obras[0]?.miniatura ? obras[0].id : 'calice', pedraId: 'carrara', nivel: 1, ferramentas: TODAS, inicio: 'chiseled' }); };
+
+  // Descansa a placa de vídeo quando uma tela cobre a cena inteira.
+  useEffect(() => { if (motor === 'pronto') at.current?.pausar(['nova', 'galeria', 'mestre', 'escuta'].includes(tela) && window.innerWidth < 900); }, [tela, motor]);
+
+  // Diz ao motor quanto da tela os controles cobrem, para a pedra ficar no meio do espaço livre.
+  const enquadrar = useCallback(() => {
+    const m = at.current, t = vivo.current.tela; if (!m?.margens) return;
+    const caixa = s => document.querySelector(s)?.getBoundingClientRect(), H = window.innerHeight, larga = matchMedia(LARGA).matches;
+    let g = null;
+    if (t === 'inicio') { const a = caixa('.letreiro'), b = caixa('.inicioBase'); if (a && b) g = larga ? { topo: 12, base: 60, esq: b.right, dir: 0 } : { topo: a.bottom - 6, base: H - b.top - 62, esq: 0, dir: 0 }; }
+    else if (t === 'bancada') { const a = caixa('.faixaTopo'), b = caixa('.bandeja'); if (a && b) g = larga ? { topo: a.bottom, base: 20, esq: b.right, dir: 140 } : { topo: a.bottom, base: b.height - 26, esq: 0, dir: 0 }; }
+    else if (t === 'resultado') { const p = caixa('.placa'); if (p) g = larga ? { topo: 10, base: 40, esq: 0, dir: p.width } : { topo: 8, base: p.height, esq: 0, dir: 0 }; }
+    if (g) { m.margens(g); m.recentrar(); }
+  }, []);
+  useEffect(() => {
+    if (motor !== 'pronto') return;
+    enquadrar(); window.addEventListener('resize', enquadrar);
+    return () => window.removeEventListener('resize', enquadrar);
+  }, [tela, motor, carregando, !!peca, resultado?.id]);
+
+  const avisar = useCallback((tipo, texto, dura = 1900) => {
+    clearTimeout(tAviso.current); ultimoAviso.current = performance.now();
+    setAviso({ id: ultimoAviso.current, tipo, texto });
+    tAviso.current = setTimeout(() => setAviso(null), dura);
+  }, []);
+
+  ouvir.current = e => {
+    const v = vivo.current;
+    if (e.tipo === 'estado') {
+      vivo.current.estado = e; setEstado(e);
+      if (v.tela !== 'bancada' || !v.sessao) return;
+      const l = lessons.find(x => x.id === v.sessao.licaoId);
+      if (l && e.etapas) {
+        inicioEtapas.current ||= [...e.etapas];
+        if (!v.fala && !v.cumprida && e.metricas.hits > 0 && andamento(l, e, inicioEtapas.current).v >= 1) { if (l.graded) setPronta(true); else if (!fechando.current) cumprir(l, e.metricas); }
+        else if (l.graded) setPronta(false);
+      }
+      const s = e.metricas.streak;
+      if (s >= 10 && s % 10 === 0 && s !== v.serie) avisar('bom', `${s} golpes certos seguidos`);
+      vivo.current.serie = s;
+    } else if (e.tipo === 'golpe') {
+      mudou.current = true;
+      const certo = e.resultado === 'preciso';
+      if (!v.jogoPendente) { v.jogoPendente = true; setTimeout(() => { v.jogoPendente = false; setJogo(j => ({ ...j, skill: Math.min(5, j.skill + v.ganho) })); v.ganho = 0; }, 3000); }
+      v.ganho = (v.ganho || 0) + (certo ? 0.0025 : 0.0006);
+      if (e.resultado === 'fraco' || e.resultado === 'forte') {
+        clearTimeout(tPede.current); setPede(e.resultado === 'fraco' ? 'subir' : 'descer'); tPede.current = setTimeout(() => setPede(''), 900);
+        if (performance.now() - ultimoAviso.current > 2600) avisar('info', e.resultado === 'fraco' ? 'Golpe fraco. Suba a força até a faixa vermelha.' : 'Forte demais. Desça a força até a faixa vermelha.');
+      } else if (e.texto && !certo) { if (e.resultado !== 'errada') avisar('ruim', e.texto, 2200); else if (performance.now() - ultimoAviso.current > 1800) avisar('info', e.texto, 3600); }
+    } else if (e.tipo === 'etapa') {
+      // `etapa` é a que acabou de terminar; o motor já tocou o som.
+      const prox = ETAPAS[e.etapa + 1];
+      if (v.tela === 'bancada' && prox && v.estado?.metricas?.hits) avisar('etapa', `${ETAPAS[e.etapa].nome} pronto. ${prox.dica}`.replace('Forma pronto', 'Forma pronta'), 4600);
+    } else if (e.tipo === 'pronto') { if (v.tela === 'bancada') setPronta(true); }
+    else if (e.tipo === 'quebrou') { setQuebrou(true); bancada.limpar(); setPeca(null); aberta.current = null; mudou.current = false; }
+  };
+
+  // ---------- Guardar a peça ----------
+  const guardarPeca = useCallback(async (comFoto = false) => {
+    const { sessao: s, estado: e } = vivo.current;
+    if (!s || !e || !at.current || !mudou.current || vivo.current.quebrou) return;
+    mudou.current = false;
+    try {
+      const salvo = await at.current.exportar();
+      const foto = comFoto ? await at.current.foto({ largura: 300, altura: 360 }).catch(() => null) : null;
+      if (aberta.current !== s.chave) return; // a peça já foi trocada ou entregue
+      const g = { sessao: s, salvo, metricas: e.metricas, etapa: e.etapa, etapas: e.etapas, quando: Date.now(), foto };
+      setPeca(p => { const novo = { ...g, foto: foto || (p?.sessao.chave === s.chave ? p.foto : null) }; bancada.gravar(novo); return novo; });
+    } catch (x) { console.warn('Ateliê: não deu para guardar a peça.', x); mudou.current = true; }
+  }, []);
+  useEffect(() => {
+    let adiadas = 0; // não guarda no meio de um golpe, a não ser que já faça meio minuto
+    const t = setInterval(() => { if (vivo.current.tela !== 'bancada') return; if (at.current?.esculpindo && ++adiadas < 6) return; adiadas = 0; guardarPeca(); }, 5000);
+    const some = () => { if (document.hidden) guardarPeca(); };
+    document.addEventListener('visibilitychange', some);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', some); };
+  }, []);
+
+  // ---------- Navegação (o botão voltar do celular também funciona) ----------
+  const fundo = () => history.state?.n || 0; // quantas telas há por cima do início
+  const ir = (t, trocar) => { history[trocar ? 'replaceState' : 'pushState']({ tela: t, n: Math.max(1, fundo() + (trocar ? 0 : 1)) }, ''); setTela(t); };
+  const voltar = () => { if (history.state?.tela) history.back(); else setTela('inicio'); };
+  useEffect(() => {
+    if (history.state?.tela) history.replaceState(null, '');
+    const f = e => {
+      const de = vivo.current.tela, para = e.state?.tela || 'inicio';
+      if (de === 'bancada') { guardarPeca(true); setFala(false); setCumprida(null); setQuebrou(false); setAviso(null); }
+      if (de === 'resultado') at.current?.vitrine(false);
+      setTela(['bancada', 'resultado', 'escuta'].includes(para) ? 'inicio' : para);
     };
-    charge.current.raf = requestAnimationFrame(loop);
-  }
-  function release() {
-    if (!charging) return;
-    cancelAnimationFrame(charge.current.raf);
-    setCharging(false);
-    apply(toolId, charge.current.force);
-  }
-  useEffect(() => () => cancelAnimationFrame(charge.current.raf), []);
-  // No computador, a barra de espaço funciona como o botão de golpe.
-  const keyHandlers = useRef({});
-  keyHandlers.current = { startCharge, release };
-  useEffect(() => {
-    const down = e => { if (e.code === 'Space' && !e.repeat && mode === 'manual') keyHandlers.current.startCharge(e); };
-    const up = e => { if (e.code === 'Space') { e.preventDefault(); keyHandlers.current.release(); } };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [mode]);
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, []);
 
-  useEffect(() => {
-    if (!auto || finished) return;
-    const timer = setInterval(() => {
-      const c = autoChoice(pieceRef.current, skill);
-      setToolId(c.toolId);
-      setForce(c.force);
-      apply(c.toolId, c.force);
-    }, 900);
-    return () => clearInterval(timer);
-  }, [auto, finished, skill]);
-
-  function reset(materialId = piece.materialId, projectId = piece.projectId) {
-    setPiece(newPiece(materialId, projectId));
-    setAuto(false);
-    setForce(0);
-    setToolId('hammer');
-    setNotice({ kind: 'info', text: `Novo bloco de ${getMaterial(materialId).name} na bancada.` });
+  // ---------- Começar, continuar e terminar ----------
+  async function comecar(s, { trocar, salvo, conversa } = {}) {
+    const nova = { ferramentas: TODAS, inicio: 'bloco', chave: `${s.obraId}-${Date.now()}`, ...s };
+    setSessao(nova); vivo.current.sessao = nova; vivo.current.tela = 'bancada';
+    setEstado(null); setPronta(false); setQuebrou(false); setCumprida(null); setResultado(null); setAviso(null); setFala(!!conversa); setCarregando(true);
+    inicioEtapas.current = null; usouMolde.current = false; mudou.current = false; fechando.current = false; vivo.current.serie = 0;
+    ir('bancada', trocar);
+    try {
+      at.current.vitrine(false); at.current.pausar(false);
+      await at.current.abrir({ ...paraAbrir(nova), salvo });
+      aberta.current = nova.chave; setCarregando(false);
+    } catch (e) { console.error(e); setCarregando(false); avisar('ruim', 'Não deu para abrir esta peça. Volte e tente outra.', 6000); }
   }
-  function chooseMaterial(id) {
-    if (started && !finished && !window.confirm('Trocar a pedra descarta a peça atual. Continuar?')) return;
-    reset(id, piece.projectId);
+  function continuar() {
+    if (aberta.current === peca.sessao.chave) {
+      const e = vivo.current.estado; setSessao(peca.sessao); setPronta(!!peca.etapas && peca.etapas.every(x => x >= 0.97)); setQuebrou(false); setResultado(null);
+      vivo.current.sessao = peca.sessao; usouMolde.current = true; fechando.current = false; if (e) setEstado(e); ir('bancada');
+    } else comecar(peca.sessao, { salvo: peca.salvo });
   }
-  function chooseProject(id) {
-    if (started && !finished && !window.confirm('Trocar o projeto descarta a peça atual. Continuar?')) return;
-    reset(piece.materialId, id);
+  const iniciarLicao = (l, trocar) => {
+    if (l.kind === 'listen') { setSessao(null); return ir('escuta', trocar); }
+    comecar({ tipo: 'licao', licaoId: l.id, obraId: l.molde, pedraId: l.material, nome: l.title, ferramentas: l.tools, inicio: l.start || 'bloco' }, { conversa: true, trocar });
+  };
+  const iniciarMolde = (mo, pedraId) => comecar({ tipo: 'molde', obraId: mo.id, pedraId, nome: mo.name });
+
+  // Soma experiência e devolve o que o Mestre ensina ao subir de nível.
+  function ganharXp(xp, muda = c => c) {
+    const c = vivo.current.carreira, novo = levelFromXp(c.xp + xp).level;
+    const novas = techniques.filter(t => t.level > Math.max(c.seenLevel || 1, levelFromXp(c.xp).level) && t.level <= novo);
+    setCarreira(k => ({ ...muda(k), xp: k.xp + xp, seenLevel: Math.max(k.seenLevel || 1, novo), current: null }));
+    return novas;
+  }
+  const marcarLicao = (l, nota, st = 0) => c => { const antes = c.lessons[l.id]; return { ...c, lessons: { ...c.lessons, [l.id]: { done: true, stars: Math.max(antes?.stars || 0, st), score: Math.max(antes?.score || 0, nota) } } }; };
+  const xpDaLicao = (l, st = 0) => (vivo.current.carreira.lessons[l.id]?.done ? Math.round(l.xp * 0.2) : l.xp + st * 30);
+
+  function cumprir(l, m) {
+    fechando.current = true; const xp = xpDaLicao(l);
+    const novas = ganharXp(xp, marcarLicao(l, Math.round(m?.score ?? 100)));
+    mudou.current = false; bancada.limpar(); setPeca(null); aberta.current = null;
+    setTimeout(() => { som.conquista(); setCumprida({ licao: l, xp, novas }); }, 500);
+  }
+  function escutaPronta(nota) {
+    const l = lessons[0], xp = xpDaLicao(l), novas = ganharXp(xp, marcarLicao(l, nota));
+    som.conquista(); setCumprida({ licao: l, xp, novas });
   }
 
-  const toolFits = tool.effect[si] >= 0.9 ? 'good' : tool.effect[si] === 0 ? 'bad' : 'meh';
+  async function terminar() {
+    if (fechando.current) return;
+    fechando.current = true;
+    const s = vivo.current.sessao, m = vivo.current.estado?.metricas, l = lessons.find(x => x.id === s.licaoId);
+    if (!m) { fechando.current = false; return; }
+    const nota = Math.round(m.score), st = stars(nota), id = Date.now(), pedra = acharPedra(s.pedraId), livre = s.tipo === 'livre', aprovado = nota >= PASS_SCORE;
+    let xp = 0, novas = [];
+    if (l) { xp = xpDaLicao(l, st); novas = ganharXp(xp, marcarLicao(l, nota, st)); }
+    else if (s.tipo === 'molde') {
+      const mo = getMolde(s.obraId), olho = nivelXp >= 9 && !usouMolde.current; xp = aprovado ? Math.round(nota * (1 + mo.level * 0.15) * (olho ? 1.5 : 1)) : 10;
+      novas = ganharXp(xp, c => (aprovado ? { ...c, works: [{ id, molde: mo.name, moldeId: mo.id, material: pedra.name, materialId: pedra.id, score: nota, stars: st, date: new Date().toLocaleDateString('pt-BR') }, ...c.works].slice(0, 40) } : c));
+    } else if (!livre) { xp = aprovado ? Math.round(nota * (1 + (acharObra(s.obraId)?.dificuldade || 1) * 0.25)) : 15; novas = ganharXp(xp); }
+    else { xp = Math.min(40, Math.round(m.hits / 8)); novas = xp ? ganharXp(xp) : []; }
+    setPronta(false); setAviso(null); aberta.current = null; mudou.current = false; bancada.limpar(); setPeca(null);
+    setResultado({ id, tipo: s.tipo, licaoId: s.licaoId, obraId: s.obraId, pedraId: s.pedraId, nome: l ? getMolde(l.molde).name : s.nome, nota, estrelas: st, conceito: conceito(nota), m, xp, novas, foto: null });
+    const novo = { id, project: l ? getMolde(l.molde).name : s.nome, material: pedra.name, materialId: pedra.id, quality: nota, grade: livre ? 'Livre' : conceito(nota), chips: m.chips, cracks: m.cracks, date: new Date().toLocaleDateString('pt-BR'), obraId: s.obraId, moldeId: s.tipo === 'molde' || l ? s.obraId : undefined, stars: livre ? null : st, livre };
+    setJogo(j => { const g = [novo, ...j.gallery]; g.slice(60).forEach(x => fotos.apagar(x.id)); return { ...j, gallery: g.slice(0, 60) }; });
+    ir('resultado', true); at.current.vitrine(true); if (!l && m.hits) som.conquista();
+    await espera(900);
+    try { const foto = await at.current.foto({ largura: 1080, altura: 1350 }); await fotos.gravar(id, foto); setResultado(r => (r?.id === id ? { ...r, foto } : r)); } catch (e) { console.warn('Ateliê: sem foto.', e); }
+  }
+  const renomear = nome => { setResultado(r => ({ ...r, nome })); setJogo(j => ({ ...j, gallery: j.gallery.map(o => (o.id === resultado.id ? { ...o, project: nome || 'Obra livre' } : o)) })); };
+  const recomecar = () => { const { chave, ...mesma } = sessao; comecar(mesma, { trocar: true }); };
+  const ajustar = a => setAjustes(v => ({ ...v, ...a }));
 
-  return <main className="shell">
-    <header className="top"><div className="brand"><span className="mark"><Gem size={19} /></span><span>ATELIÊ<small>OFICINA DE ESCULTURA</small></span></div><div className="topmeta"><i /> BETA {VERSION} · PEDRA {canInstall ? <button className="install" onClick={install}><Download size={14} /> Instalar</button> : <span><Save size={14} /> Salvamento local</span>}</div></header>
-    <section className="intro"><div><label>SEU ESPAÇO CRIATIVO</label><h1>Da matéria à <em>obra.</em></h1><p>Escolha a pedra, sinta a força de cada golpe e leve a peça do bloco bruto ao polimento.</p></div><div className="level"><label>PROFICIÊNCIA</label><strong>{Math.floor(skill)} <small>/ 5</small></strong><div className="track"><i style={{ width: (skill >= 5 ? 100 : skill % 1 * 100) + '%' }} /></div><small>{skill < 2 ? 'Aprendiz' : skill < 3 ? 'Iniciante' : skill < 4 ? 'Artesão' : skill < 5 ? 'Especialista' : 'Mestre'}</small></div></section>
-    <section className="workspace">
-      <div className="scenePanel">
-        <div className="sceneTitle"><div><label>BANCADA DE TRABALHO</label><h2>{project.name}</h2></div><span className="tag" style={{ '--sw': material.color }}><i className="swatch" />{material.name.toUpperCase()}</span></div>
-        <div className="scene">
-          <Scene piece={piece} hitTick={hitTick} />
-          <span className="hint">ARRASTE PARA GIRAR · PINCE PARA APROXIMAR</span>
-          <div className="pct"><label>QUALIDADE</label><strong>{Math.round(piece.quality)}</strong></div>
-          {piece.done && <div className="result"><Award size={26} /><label>OBRA CONCLUÍDA</label><h3>{grade(piece.quality)}</h3><p>{project.name} em {material.name} · qualidade {Math.round(piece.quality)} · {piece.chips} lascas · {piece.cracks} trincas</p><p className="small">Guardada na sua galeria.</p><button className="primary" onClick={() => reset()}>Novo bloco</button></div>}
-          {piece.broken && <div className="result bad"><X size={26} /><label>A PEDRA QUEBROU</label><h3>{MAX_CRACKS} trincas</h3><p>Força demais nas etapas delicadas. Tente golpes mais leves nos detalhes.</p><button className="primary" onClick={() => reset()}>Tentar de novo</button></div>}
-        </div>
-        <div className="stages">{stages.map((s, i) => <div key={s.id} className={'stage ' + (i < si || piece.done ? 'past' : i === si && !finished ? 'now' : '')}><i style={{ width: (Math.min(1, Math.max(0, (piece.progress - s.from) / (s.to - s.from))) * 100) + '%' }} /><span>{s.name}</span></div>)}</div>
-        <div className="controls">
-          <p className="stagehint"><b>{stage.name}:</b> {stage.hint}</p>
-          <div className="tools">{tools.map(t => { const Icon = t.Icon; const e = t.effect[si]; return <button key={t.id} className={'tool ' + (toolId === t.id ? 'chosen' : '')} onClick={() => setToolId(t.id)} disabled={auto}><Icon size={18} /><b>{t.short}</b><small>{e >= 0.9 ? 'Ideal agora' : e === 0 ? 'Não serve agora' : e >= 0.4 ? 'Funciona' : 'Pouco efeito'}</small></button>; })}</div>
-          <ForceMeter force={force} win={win} />
-          <div className={'notice ' + notice.kind}>{notice.text}</div>
-          {mode === 'manual'
-            ? <button className={'strike ' + (charging ? 'charging' : '') + ' ' + toolFits} disabled={finished} onPointerDown={startCharge} onPointerUp={release} onPointerCancel={release} onContextMenu={e => e.preventDefault()}><Hammer size={18} /> {charging ? `Força ${Math.round(force)} · solte para golpear` : 'Segure para golpear'}</button>
-            : <button className="strike" disabled={finished} onClick={() => { setAuto(!auto); setNotice({ kind: 'info', text: auto ? 'Produção pausada.' : 'O artesão começou a trabalhar.' }); }}>{auto ? <Pause size={18} /> : <Play size={18} />} {auto ? 'Pausar o artesão' : 'Deixar o artesão trabalhar'}</button>}
-          <div className="sceneFoot"><span>{Math.round(piece.progress)}% da obra · {piece.cracks}/{MAX_CRACKS} trincas</span><button className="link" onClick={() => (!started || finished || window.confirm('Descartar a peça atual?')) && reset()}><RotateCcw size={14} /> Reiniciar peça</button></div>
-        </div>
-      </div>
-      <aside className="panel">
-        <section><label>01 / PEDRA</label><h3>Escolha o material</h3>
-          <div className="mats">{materials.map(m => <div key={m.id} className={'mat ' + (piece.materialId === m.id ? 'chosen' : '')}>
-            <button className="matmain" onClick={() => chooseMaterial(m.id)}><span className="stone" style={{ background: m.speckled ? `radial-gradient(circle at 30% 30%, ${m.color}, ${m.vein})` : `linear-gradient(135deg, ${m.color} 55%, ${m.vein})` }} /><span className="mtxt"><b>{m.name}</b><small>{m.origin} · {m.level}</small></span></button>
-            <button className="infobtn" aria-label={'Sobre ' + m.name} onClick={() => setInfoMat(infoMat === m.id ? null : m.id)}><Info size={15} /></button>
-            {infoMat === m.id && <div className="matinfo"><p>{m.tip}</p><div className="props"><span>Dureza <Bars value={m.hardness} /></span><span>Fragilidade <Bars value={m.fragility * 5} /></span><span>Brilho final <Bars value={m.finish * 5} /></span></div></div>}
-          </div>)}</div>
-        </section>
-        <section><label>02 / PROJETO</label><h3>O que vamos criar?</h3><div className="projects">{projects.map(p => <button key={p.id} className={'project ' + (piece.projectId === p.id ? 'chosen' : '')} onClick={() => chooseProject(p.id)}><span className="symbol">{p.symbol}</span><span><b>{p.name}</b><small>Escultura em {material.family.toLowerCase()}</small></span></button>)}</div></section>
-        <section><label>03 / MODO DE PRODUÇÃO</label><div className="switch"><button className={mode === 'manual' ? 'active' : ''} onClick={() => { setMode('manual'); setAuto(false); }}>Manual</button><button className={mode === 'auto' ? 'active' : ''} onClick={() => { setMode('auto'); setAuto(false); }}>Automático</button></div><p className="desc">{mode === 'manual' ? 'Segure o botão de golpe: a força sobe e desce. Solte dentro da faixa clara para um golpe preciso.' : 'O artesão escolhe a ferramenta e a força sozinho. Com pouca proficiência ele erra mais e pode lascar a pedra.'}</p></section>
-        <section><label>04 / GALERIA</label><h3>Suas obras</h3>{gallery.length === 0 ? <p className="desc">Nenhuma obra concluída ainda. A primeira vai aparecer aqui.</p> : <div className="gallery">{gallery.map(w => { const m = getMaterial(w.materialId); return <div key={w.id} className="work"><span className="stone" style={{ background: `linear-gradient(135deg, ${m.color} 55%, ${m.vein})` }} /><span className="mtxt"><b>{w.project}</b><small>{w.material} · {w.date}</small></span><span className="wgrade"><b>{w.grade}</b><small>{w.quality} pts</small></span></div>; })}</div>}</section>
-      </aside>
-    </section>
-    <footer><span>Beta de teste: o progresso fica salvo só neste navegador.</span><span>FEITO PARA CRIAR SEM PRESSA</span></footer>
-  </main>;
+  const prog = licao ? andamento(licao, estado, inicioEtapas.current).texto : '';
+  const proxima = useMemo(() => proximaLicao(carreira), [carreira]);
+
+  return <div className={'app em-' + tela}>
+    <Tintas />
+    <div className="palco" ref={palco} />
+    {tela === 'inicio' && <Inicio peca={peca} carregando={motor === 'ligando'} erro={motor === 'erro'} nivel={nivelXp} titulo={levelTitles[nivelXp - 1]} obras={jogo.gallery.length} ajustes={ajustes} versao={VERSAO} instalar={instalar}
+      aoSom={() => ajustar({ som: !ajustes.som })} aoContinuar={continuar} aoNova={() => ir('nova')} aoAprender={() => ir('mestre')} aoGaleria={() => ir('galeria')} />}
+    {tela === 'nova' && <NovaObra temPeca={!!peca} inicial={peca?.sessao} aoVoltar={voltar} aoComecar={s => comecar(s, { trocar: true })} />}
+    {tela === 'galeria' && <Galeria obras={jogo.gallery} aoVoltar={voltar} aoNova={() => ir('nova', true)} aoApagar={id => { fotos.apagar(id); setJogo(j => ({ ...j, gallery: j.gallery.filter(o => o.id !== id) })); }} />}
+    {tela === 'mestre' && <Aprendizado carreira={carreira} aba={abaMestre} aoAba={setAbaMestre} aoVoltar={voltar} aoLicao={l => iniciarLicao(l)} aoMolde={iniciarMolde} />}
+    {tela === 'escuta' && <Escuta licao={lessons[0]} aoPronto={escutaPronta} aoVoltar={voltar} />}
+    {tela === 'bancada' && sessao && at.current && <Bancada key={sessao.chave} at={at.current} sessao={sessao} estado={estado} aviso={aviso} pede={pede} carregando={carregando} pronta={pronta && !fala} licao={licao} progresso={prog} ajustes={ajustes}
+      aoAjustar={ajustar} aoAvisar={avisar} aoSair={voltar} aoTerminar={terminar} aoRecomecar={recomecar} aoUsarMolde={() => { usouMolde.current = true; }} dica={!ajustes.dicaGesto && !fala} aoFecharDica={() => ajustar({ dicaGesto: true })} />}
+    {tela === 'bancada' && fala && licao && !carregando && <FalaDoMestre licao={licao} aoComecar={() => setFala(false)} aoVoltar={voltar} />}
+    {tela === 'resultado' && resultado && <Resultado r={resultado} nivel={nivelXp} aoRenomear={renomear} aoNova={() => { const mestre = resultado.licaoId || resultado.tipo === 'molde'; if (mestre && fundo() > 1) return voltar(); at.current.vitrine(false); ir(mestre ? 'mestre' : 'nova', true); }} aoInicio={() => history.go(-Math.max(1, fundo()))} />}
+    {cumprida && ['bancada', 'escuta'].includes(tela) && <LicaoCumprida licao={cumprida.licao} xp={cumprida.xp} nivel={nivelXp} novas={cumprida.novas} proxima={proxima} Novidades={Novidades} aoSeguir={() => { setCumprida(null); iniciarLicao(proxima, true); }} aoVoltar={() => { setCumprida(null); setAbaMestre('licoes'); voltar(); }} />}
+    {quebrou && tela === 'bancada' && <Folha className="cumprida" rotulo="A pedra partiu"><Titulo giz>A pedra partiu</Titulo><p>Foram trincas demais. Golpe forte nas partes finas racha a peça de um lado ao outro. Baixe a força quando a forma aparecer.</p><Botao tipo="forte" className="largo" onClick={recomecar}>Tentar com outro bloco</Botao><Botao className="largo" onClick={voltar}>Sair da bancada</Botao></Folha>}
+  </div>;
 }
