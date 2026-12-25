@@ -226,7 +226,7 @@ svg{flex:none}
   .letreiro{text-align:left;margin:auto 0 0;padding-left:5vw}.letreiro h1{font-size:clamp(48px,7.4vw,112px)}
   .inicioBase{margin:18px 0 auto;width:min(430px,48vw);padding:0 0 12px;margin-left:5vw;background:none}.versao{text-align:left}
   .bancada{background:linear-gradient(rgba(244,239,230,.8),rgba(244,239,230,0) 120px)}
-  .etapas{width:min(560px,60%);align-self:center;margin-top:-4px}
+  .etapas{width:min(560px,56%);margin:-4px auto 0}
   .bandeja{left:calc(14px + var(--sl));right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:104px;height:auto;padding:0;grid-template-columns:1fr;gap:6px}
   .bandeja::before{display:none}.bolso{height:min(104px,15.5vh)}.ferro{top:6px;height:min(84px,13vh)}.pano{top:auto;height:min(44px,7vh);border-radius:5px;padding-top:min(16px,2.4vh)}.sugerida .pano::after{top:auto;bottom:4px}
   .ladoEsq{left:auto;right:calc(84px + var(--sr));bottom:22px}.ladoDir{bottom:22px}.regua{height:min(320px,46vh)}

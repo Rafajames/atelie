@@ -56,7 +56,7 @@ export default function App() {
   const vivo = useRef({}); // valores atuais para os ouvintes do motor
   const peca = [pecas.obra, pecas.mestre].filter(Boolean).sort((a, b) => b.quando - a.quando)[0] || null;
   Object.assign(vivo.current, { pecas, peca, tela, sessao, estado, ajustes, jogo, carreira, fala, cumprida, quebrou });
-  const aberta = useRef(null), mudou = useRef(false), inicioEtapas = useRef(null), usouMolde = useRef(false), tAviso = useRef(0), tPede = useRef(0), ultimoAviso = useRef(0), fechando = useRef(false);
+  const aberta = useRef(null), mudou = useRef(false), fotoVelha = useRef(false), inicioEtapas = useRef(null), usouMolde = useRef(false), tAviso = useRef(0), tPede = useRef(0), ultimoAviso = useRef(0), fechando = useRef(false);
 
   const { level: nivelXp } = levelFromXp(carreira.xp);
   const nivelMotor = Math.max(nivelXp, Math.round((jogo.skill - 1) * 2) + 1);
@@ -152,7 +152,7 @@ export default function App() {
       if (s >= 10 && s % 10 === 0 && s !== v.serie) avisar('bom', `${s} golpes certos seguidos`);
       vivo.current.serie = s;
     } else if (e.tipo === 'golpe') {
-      mudou.current = true;
+      mudou.current = fotoVelha.current = true;
       const certo = e.resultado === 'preciso';
       if (!v.jogoPendente) { v.jogoPendente = true; setTimeout(() => { v.jogoPendente = false; setJogo(j => ({ ...j, skill: Math.min(5, j.skill + v.ganho) })); v.ganho = 0; }, 3000); }
       v.ganho = (v.ganho || 0) + (certo ? 0.0025 : 0.0006);
@@ -171,8 +171,8 @@ export default function App() {
   // ---------- Guardar a peça ----------
   const guardarPeca = useCallback(async (comFoto = false) => {
     const { sessao: s, estado: e } = vivo.current;
-    if (!s || !e || !at.current || !mudou.current || vivo.current.quebrou || passageira(s)) return;
-    mudou.current = false;
+    if (!s || !e || !at.current || !(mudou.current || (comFoto && fotoVelha.current)) || vivo.current.quebrou || passageira(s)) return;
+    mudou.current = false; if (comFoto) fotoVelha.current = false;
     try {
       const salvo = await at.current.exportar();
       const foto = comFoto ? await at.current.foto({ largura: 300, altura: 360 }).catch(() => null) : null;
