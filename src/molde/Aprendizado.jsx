@@ -1,7 +1,7 @@
 // Aprender com o Mestre: lições, moldes e técnicas. O trabalho na pedra acontece na bancada 3D
 // (src/ui/Bancada.jsx); aqui ficam a lista, a conversa do Mestre e a lição de escuta.
 import { useState } from 'react';
-import { Check, ChevronRight, Lock } from 'lucide-react';
+import { Check, ChevronRight, Hammer, Lock } from 'lucide-react';
 import { moldes, lessons, techniques, levelTitles } from './moldeData.js';
 import { getMolde, levelFromXp, stars } from './moldeEngine.js';
 import { som } from '../atelier/som.js';
@@ -28,7 +28,7 @@ function PedraChip({ p, escolhida, onClick }) {
   return <button type="button" className={'pedra ' + (escolhida ? 'escolhida' : '')} aria-pressed={escolhida} onClick={onClick}><span style={{ backgroundImage: `url(${url})` }} /><b>{p.name.replace('Mármore ', '').replace(' Cinza', '')}</b></button>;
 }
 
-export default function Aprendizado({ carreira, aba, aoAba, aoVoltar, aoLicao, aoMolde }) {
+export default function Aprendizado({ carreira, aba, aoAba, aoVoltar, aoLicao, aoMolde, guardada, aoContinuar }) {
   const lv = levelFromXp(carreira.xp), level = lv.level;
   const atual = lessons.findIndex(l => !carreira.lessons[l.id]?.done), acabou = atual === -1;
   const [pedraId, setPedra] = useState('sabao');
@@ -36,6 +36,8 @@ export default function Aprendizado({ carreira, aba, aoAba, aoVoltar, aoLicao, a
   return <Tela titulo="O Mestre" aoVoltar={aoVoltar} className="mestre">
     <div className="nivel"><div><b>Nível {level}, {levelTitles[level - 1]}</b><span>{lv.next ? `${carreira.xp} de ${lv.next}` : carreira.xp} de experiência</span></div><Barra v={lv.frac} /></div>
     <div className="abas" role="tablist">{abas.map(([id, nome]) => <button type="button" key={id} role="tab" aria-selected={aba === id} onClick={() => { som.clique(); aoAba(id); }}>{nome}</button>)}</div>
+
+    {guardada && aba !== 'tecnicas' && <Botao tipo="forte" className="largo retomar" onClick={aoContinuar}><Hammer /> Continuar {guardada.sessao.nome}</Botao>}
 
     {aba === 'licoes' && <>
       <p className="falaCurta">{acabou ? 'Você cumpriu todas as lições. Agora é praticar nos moldes e nas obras.' : 'Uma ideia de cada vez, na ordem em que se aprende num ateliê de verdade.'}</p>
@@ -62,7 +64,7 @@ export default function Aprendizado({ carreira, aba, aoAba, aoVoltar, aoLicao, a
 
     {aba === 'tecnicas' && <ul className="tecnicas">{techniques.map(t => {
       const presa = t.level > level;
-      return <li key={t.id} className={presa ? 'presa' : ''}><h3>{presa && <Lock />}{t.name}<small>nível {t.level}</small></h3><p>{presa ? `O Mestre ensina quando você chegar ao nível ${t.level}.` : t.text}</p></li>;
+      return <li key={t.id} className={presa ? 'presa' : ''}><h3>{presa && <Lock />}{t.name}<small>nível {t.level}</small></h3>{!presa && <p>{t.text}</p>}</li>;
     })}</ul>}
   </Tela>;
 }

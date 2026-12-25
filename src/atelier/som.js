@@ -11,10 +11,10 @@ const sorteia = lista => lista[(Math.random() * lista.length) | 0];
 
 // ---------- Síntese das amostras ----------
 
-function amostra(c, dur, pintar) {
-  const n = Math.max(1, Math.ceil(dur * c.sampleRate));
-  const b = c.createBuffer(1, n, c.sampleRate);
-  pintar(b.getChannelData(0), c.sampleRate);
+const SR = 44100;
+function amostra(dur, pintar) {
+  const b = new AudioBuffer({ length: Math.max(1, Math.ceil(dur * SR)), sampleRate: SR });
+  pintar(b.getChannelData(0), SR);
   return b;
 }
 
@@ -77,14 +77,14 @@ function pintarAco(base) {
 // O corpo do bloco apoiado na bancada: um "tum" curto que dá peso ao golpe.
 function pintarCorpo(d, sr) {
   const j = R(0.94, 1.07);
-  somarModos(d, sr, [[96 * j, 0.9, 0.16], [158 * j, 1, 0.13], [262 * j, 0.62, 0.09], [455 * j, 0.42, 0.06], [905 * j, 0.32, 0.042], [1580 * j, 0.2, 0.03]], 0, 0.0012);
+  somarModos(d, sr, [[104 * j, 0.5, 0.15], [176 * j, 0.62, 0.13], [298 * j, 0.7, 0.1], [520 * j, 0.95, 0.075], [905 * j, 0.85, 0.052], [1510 * j, 0.5, 0.036], [2240 * j, 0.22, 0.024]], 0, 0.0012);
   normalizar(d, 0.9);
 }
 
 // Maceta de madeira: "toc" cheio, sem brilho de metal.
 function pintarMadeira(d, sr) {
   const j = R(0.95, 1.06);
-  somarModos(d, sr, [[172 * j, 0.62, 0.12], [388 * j, 1, 0.1], [617 * j, 0.66, 0.075], [985 * j, 0.42, 0.05], [1490 * j, 0.24, 0.034], [2230 * j, 0.1, 0.022]], 0, 0.0009);
+  somarModos(d, sr, [[208 * j, 0.42, 0.12], [452 * j, 0.9, 0.11], [735 * j, 1, 0.085], [1160 * j, 0.72, 0.06], [1740 * j, 0.42, 0.04], [2620 * j, 0.18, 0.026]], 0, 0.0009);
   let y = 0;
   const n = Math.floor(0.004 * sr);
   for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * 0.25; d[i] += y * 0.7 * (1 - i / n); }
@@ -154,6 +154,28 @@ function pintarSala(d, sr) {
   for (const [t, g] of [[0.011, 0.9], [0.017, 0.6], [0.026, 0.55], [0.037, 0.35]]) d[Math.floor(t * sr)] += g;
 }
 
+// As amostras são calculadas aos poucos, com o jogo parado, para o primeiro toque não engasgar.
+const receitas = [
+  ...[['ponteiro', 1960], ['gradina', 1690], ['cinzel', 1480]].map(([id, f]) => ['aco', id, 4, 0.26, () => pintarAco(f)]),
+  ['corpo', null, 3, 0.2, () => pintarCorpo], ['madeira', null, 4, 0.16, () => pintarMadeira],
+  ['estalo', 'ponteiro', 5, 0.2, () => pintarEstalo(13, 0.022, 1500, 5200)], ['estalo', 'gradina', 5, 0.2, () => pintarEstalo(20, 0.026, 1900, 6000)], ['estalo', 'cinzel', 5, 0.14, () => pintarEstalo(7, 0.012, 2400, 6800)],
+  ['lasca', null, 3, 0.34, () => pintarEstalo(34, 0.042, 1000, 4600)],
+  ['cacoP', null, 5, 0.5, () => pintarCaco(false)], ['cacoG', null, 4, 0.5, () => pintarCaco(true)],
+  ['grosa', 1, 1, 1.1, () => pintarGrosa], ['lixa', 1, 1, 1.3, () => pintarLixa],
+];
+const prontas = {};
+function cozinhar() {
+  const [nome, sub, n, dur, fn] = receitas.shift();
+  const lista = Array.from({ length: n }, () => amostra(dur, fn()));
+  if (sub === 1) prontas[nome] = lista[0]; else if (sub) (prontas[nome] ||= {})[sub] = lista; else prontas[nome] = lista;
+}
+function banco() { while (receitas.length) cozinhar(); return prontas; }
+if (typeof window !== 'undefined' && window.AudioBuffer) {
+  const folga = window.requestIdleCallback || (f => setTimeout(f, 60));
+  const passo = () => { try { if (receitas.length) { cozinhar(); folga(passo); } } catch { /* sem áudio neste navegador */ } };
+  setTimeout(() => folga(passo), 1200);
+}
+
 // ---------- Mesa de som ----------
 
 export function montar(c) {
@@ -171,24 +193,7 @@ export function montar(c) {
   g.seco.connect(g.saida); g.eco.connect(sala).connect(g.saida);
   g.saida.connect(g.volume).connect(c.destination);
 
-  const varias = (n, dur, fn) => Array.from({ length: n }, () => amostra(c, dur, fn));
-  g.aco = {
-    ponteiro: varias(4, 0.26, pintarAco(1960)),
-    gradina: varias(4, 0.26, pintarAco(1690)),
-    cinzel: varias(4, 0.26, pintarAco(1480)),
-  };
-  g.corpo = varias(3, 0.2, pintarCorpo);
-  g.madeira = varias(4, 0.16, pintarMadeira);
-  g.estalo = {
-    ponteiro: varias(5, 0.2, pintarEstalo(13, 0.022, 1500, 5200)),
-    gradina: varias(5, 0.2, pintarEstalo(20, 0.026, 1900, 6000)),
-    cinzel: varias(5, 0.14, pintarEstalo(7, 0.012, 2400, 6800)),
-  };
-  g.lasca = varias(3, 0.34, pintarEstalo(34, 0.042, 1000, 4600));
-  g.cacoP = varias(5, 0.5, pintarCaco(false));
-  g.cacoG = varias(4, 0.5, pintarCaco(true));
-  g.grosa = amostra(c, 1.1, pintarGrosa);
-  g.lixa = amostra(c, 1.3, pintarLixa);
+  Object.assign(g, banco());
   return g;
 }
 
@@ -230,39 +235,39 @@ export const vozes = {
     const brilho = 1900 + 9500 * f * (0.55 + duro * 0.6);
     const tom = R(0.965, 1.035);
     if (madeira) {
-      tocar(g, sorteia(g.madeira), t, { ganho: 0.95 * v * R(0.9, 1.08), tom: tom * (0.94 + f * 0.09), corte: 2300 + 3600 * f, eco: 0.28, lado });
-      tocar(g, sorteia(g.aco[id]), t, { ganho: 0.1 * v * R(0.7, 1.2), tom, corte: brilho * 0.7, eco: 0.3, lado });
+      tocar(g, sorteia(g.madeira), t, { ganho: 1.9 * v * R(0.9, 1.08), tom: tom * (0.94 + f * 0.09), corte: 3000 + 4200 * f, eco: 0.28, lado });
+      tocar(g, sorteia(g.aco[id]), t, { ganho: 0.3 * v * R(0.7, 1.2), tom, corte: brilho * 0.8, eco: 0.3, lado });
     } else {
-      tocar(g, sorteia(g.aco[id]), t, { ganho: 0.42 * v * (0.8 + duro * 0.35) * R(0.82, 1.12), tom, corte: brilho, eco: 0.34, lado });
+      tocar(g, sorteia(g.aco[id]), t, { ganho: 1.25 * v * (0.8 + duro * 0.35) * R(0.82, 1.12), tom, corte: brilho, eco: 0.34, lado });
     }
-    tocar(g, sorteia(g.corpo), t, { ganho: 0.85 * v * R(0.88, 1.08), tom: R(0.95, 1.05) * (0.9 + duro * 0.16), eco: 0.16, lado });
+    tocar(g, sorteia(g.corpo), t, { ganho: 1.3 * v * R(0.88, 1.08), tom: R(0.95, 1.05) * (0.9 + duro * 0.16), eco: 0.16, lado });
     // Pedra mole esfarela abafada; pedra dura estala claro.
-    tocar(g, sorteia(g.estalo[id]), t + R(0.001, 0.004), { ganho: (0.24 + 0.42 * f) * v * R(0.75, 1.2), tom: (0.72 + duro * 0.42) * R(0.93, 1.07), corte: 2600 + 8200 * (0.3 + duro * 0.7), eco: 0.26, lado: lado + R(-0.12, 0.12) });
+    tocar(g, sorteia(g.estalo[id]), t + R(0.001, 0.004), { ganho: (0.6 + 0.9 * f) * v * R(0.75, 1.2), tom: (0.72 + duro * 0.42) * R(0.93, 1.07), corte: 2600 + 8200 * (0.3 + duro * 0.7), eco: 0.26, lado: lado + R(-0.12, 0.12) });
   },
   lasca(g, t, tamanho = 0.5) {
     const s = limitar(tamanho, 0, 1);
-    tocar(g, sorteia(g.lasca), t, { ganho: 0.55 + s * 0.4, tom: 1.12 - s * 0.4, eco: 0.42, lado: R(-0.25, 0.25) });
-    tocar(g, sorteia(g.corpo), t, { ganho: 0.4 + s * 0.5, tom: 1.3 - s * 0.45, eco: 0.25 });
+    tocar(g, sorteia(g.lasca), t, { ganho: 1.3 + s * 0.8, tom: 1.2 - s * 0.35, eco: 0.42, lado: R(-0.25, 0.25) });
+    tocar(g, sorteia(g.corpo), t, { ganho: 0.5 + s * 0.6, tom: 1.35 - s * 0.4, eco: 0.25 });
     vozes.cacoCaindo(g, t + R(0.2, 0.32), s);
   },
   trinca(g, t) {
-    tocar(g, sorteia(g.corpo), t, { ganho: 1.1, tom: 0.62, eco: 0.5 });
-    tocar(g, sorteia(g.lasca), t, { ganho: 0.95, tom: 0.62, eco: 0.55, lado: -0.15 });
-    tocar(g, sorteia(g.lasca), t + 0.085, { ganho: 0.7, tom: 0.5, eco: 0.55, lado: 0.2 });
+    tocar(g, sorteia(g.corpo), t, { ganho: 1.5, tom: 0.7, eco: 0.5 });
+    tocar(g, sorteia(g.lasca), t, { ganho: 1.7, tom: 0.72, eco: 0.55, lado: -0.15 });
+    tocar(g, sorteia(g.lasca), t + 0.085, { ganho: 1.3, tom: 0.58, eco: 0.55, lado: 0.2 });
     tocar(g, sorteia(g.corpo), t + 0.12, { ganho: 0.6, tom: 0.5, eco: 0.5 });
     tocar(g, sorteia(g.estalo.ponteiro), t + 0.23, { ganho: 0.4, tom: 0.6, eco: 0.6 });
   },
   cacoCaindo(g, t, tamanho = 0.3) {
     const s = limitar(tamanho, 0, 1);
-    tocar(g, sorteia(s > 0.55 ? g.cacoG : g.cacoP), t, { ganho: 0.1 + s * 0.3, tom: R(0.85, 1.25) * (1.15 - s * 0.3), eco: 0.35, lado: R(-0.55, 0.55) });
+    tocar(g, sorteia(s > 0.55 ? g.cacoG : g.cacoP), t, { ganho: 0.14 + s * 0.3, tom: R(0.85, 1.25) * (1.15 - s * 0.3), eco: 0.35, lado: R(-0.55, 0.55) });
   },
   clique(g, t) {
-    tocar(g, sorteia(g.madeira), t, { ganho: 0.14, tom: R(1.7, 1.9), corte: 4200, eco: 0.12 });
+    tocar(g, sorteia(g.madeira), t, { ganho: 0.3, tom: R(1.7, 1.9), corte: 5200, eco: 0.12 });
   },
   // Litofone: barras de pedra afinadas em ré maior.
   conquista(g, t) {
     [[293.66, 0], [440, 0.1], [587.33, 0.2], [739.99, 0.31], [880, 0.43], [1174.66, 0.6]].forEach(([f, d], i) => {
-      const longo = i === 5 ? 1.7 : 0.95, v = i === 5 ? 0.2 : 0.15;
+      const longo = i === 5 ? 1.7 : 0.95, v = i === 5 ? 0.16 : 0.12;
       nota(g, t + d, f, v, longo);
       nota(g, t + d, f * 2.756, v * 0.3, longo * 0.35);
       nota(g, t + d, f * 5.404, v * 0.1, 0.09);
@@ -296,7 +301,7 @@ function pararAr() {
 function ligarAr() {
   if (!g || ar || calado || !querAmbiente) return;
   const { c } = g;
-  const buf = amostra(c, 5, (d, sr) => {
+  const buf = amostra(5, (d, sr) => {
     let y = 0;
     for (let i = 0; i < d.length; i++) { y = y * 0.997 + (Math.random() * 2 - 1) * 0.03; d[i] = y * (0.8 + 0.2 * Math.sin((2 * Math.PI * i) / d.length)); }
     emendar(d, sr); normalizar(d, 0.7);
@@ -349,7 +354,7 @@ export const som = {
       raspa = { id, s, f, a };
     }
     const t = c.currentTime;
-    raspa.a.gain.setTargetAtTime((id === 'lixa' ? 0.3 : 0.38) * (v < 0.02 ? 0 : 0.25 + 0.75 * v), t, 0.03);
+    raspa.a.gain.setTargetAtTime((id === 'lixa' ? 0.42 : 0.55) * (v < 0.02 ? 0 : 0.25 + 0.75 * v), t, 0.03);
     raspa.f.frequency.setTargetAtTime(id === 'lixa' ? 2600 + 3400 * v : 1800 + 4200 * v, t, 0.04);
     raspa.s.playbackRate.setTargetAtTime(id === 'lixa' ? 0.85 + 0.3 * v : 0.6 + 0.7 * v, t, 0.05);
     clearTimeout(tRaspa); tRaspa = setTimeout(som.pararRaspar, 140);

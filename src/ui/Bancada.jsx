@@ -60,7 +60,7 @@ function Bandeja({ atual, liberadas, sugeridas, travada, aoEscolher }) {
 
 const Dado = ({ nome, children }) => <div><dt>{nome}</dt><dd>{children}</dd></div>;
 
-export default function Bancada({ at, sessao, estado, aviso, pede, carregando, pronta, licao, progresso, ajustes, aoAjustar, aoAvisar, aoSair, aoTerminar, aoRecomecar, aoUsarMolde, dica, aoFecharDica }) {
+export default function Bancada({ at, sessao, estado, aviso, pede, carregando, pronta, licao, progresso, ajustes, aoAjustar, aoAvisar, aoSair, aoTerminar, aoRecomecar, aoUsarMolde, dica, aoAjuda, aoFecharDica }) {
   const [ferramenta, setFerramenta] = useState(sessao.ferramentas[0]);
   const [forca, setForca] = useState(0.5);
   const [molde, setMolde] = useState(false);
@@ -153,7 +153,7 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
       {!livre && <p className="menuDica">{ETAPAS[etapa].dica}</p>}
       <div className="menuLista">
         <button type="button" onClick={() => { at.recentrar(); setMenu(false); }}><Crosshair /> Recentrar a vista</button>
-        <button type="button" onClick={() => { setMenu(false); aoAjustar({ dicaGesto: false }); }}><HelpCircle /> Como se joga</button>
+        <button type="button" onClick={() => { setMenu(false); aoAjuda(); }}><HelpCircle /> Como se joga</button>
         <button type="button" role="switch" aria-checked={ajustes.som} onClick={() => aoAjustar({ som: !ajustes.som })}><Volume2 /> Som <span className="chave" /></button>
         <button type="button" role="switch" aria-checked={ajustes.vibrar} onClick={() => aoAjustar({ vibrar: !ajustes.vibrar })}><Vibrate /> Vibração <span className="chave" /></button>
         {!licao && <button type="button" onClick={() => { setMenu(false); aoTerminar(); }} disabled={!m?.hits}><Check /> Terminar a obra agora</button>}

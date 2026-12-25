@@ -17,7 +17,7 @@ export default function NovaObra({ temPeca, inicial, aoVoltar, aoComecar }) {
   const [obraId, setObra] = useState(() => (acharObra(inicial?.obraId) ? inicial.obraId : obras[0]?.id || 'livre'));
   const p = acharPedra(pedraId), o = acharObra(obraId) || LIVRE;
   return <Tela titulo="Nova obra" aoVoltar={aoVoltar} className="nova" rodape={<>
-    {temPeca && <p className="alerta">A peça que está na bancada vai ser descartada.</p>}
+    {temPeca && <p className="alerta">{temPeca} ainda está na bancada e vai ser descartada.</p>}
     <Botao tipo="forte" className="largo" onClick={() => aoComecar({ tipo: o.id === 'livre' ? 'livre' : 'obra', obraId: o.id, pedraId, nome: o.nome })}><Hammer /> Esculpir {o.id === 'livre' ? 'um bloco livre' : o.nome} em {curto(p.name)}</Botao>
   </>}>
     <h2 className="secao">Escolha a pedra</h2>
