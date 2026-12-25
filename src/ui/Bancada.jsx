@@ -60,7 +60,7 @@ function Bandeja({ atual, liberadas, sugeridas, travada, aoEscolher }) {
 
 const Dado = ({ nome, children }) => <div><dt>{nome}</dt><dd>{children}</dd></div>;
 
-export default function Bancada({ at, sessao, estado, aviso, pede, carregando, pronta, licao, progresso, ajustes, aoAjustar, aoAvisar, aoSair, aoTerminar, aoRecomecar, aoUsarMolde, dica, aoFecharDica }) {
+export default function Bancada({ at, sessao, estado, aviso, pede, carregando, pronta, licao, progresso, ajustes, aoAjustar, aoAvisar, aoSair, aoTerminar, aoRecomecar, aoUsarMolde, dica, aoAjuda, aoFecharDica }) {
   const [ferramenta, setFerramenta] = useState(sessao.ferramentas[0]);
   const [forca, setForca] = useState(0.5);
   const [molde, setMolde] = useState(false);
@@ -68,7 +68,8 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
   const [menu, setMenu] = useState(false);
   const [confirma, setConfirma] = useState(false);
   const pedra = acharPedra(sessao.pedraId), livre = sessao.tipo === 'livre', m = estado?.metricas, etapa = estado?.etapa ?? 0;
-  const etapaVista = useRef(null);
+  const etapaVista = useRef(null), faixaViva = useRef(null);
+  faixaViva.current = estado?.faixa;
   // Com o artesão trabalhando, quem manda na ferramenta e na força é o motor.
   const naMao = (auto && estado?.ferramenta) || ferramenta, forcaVista = (auto && estado?.faixa?.ideal) || forca;
   const sugeridas = livre ? [] : estado?.sugerida ? [estado.sugerida] : ETAPAS[etapa].sugeridas;
@@ -86,6 +87,8 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
     etapaVista.current = etapa;
     const boa = sugeridas.find(id => sessao.ferramentas.includes(id));
     if (boa && boa !== ferramenta) escolher(boa, true);
+    // Começa com a força já certa. Só a lição do golpe deixa isso para o jogador descobrir.
+    if (licao?.id !== 'golpe') requestAnimationFrame(() => { const f = faixaViva.current; if (f) mudarForca(f.ideal); });
   }, [estado, carregando]);
 
   function escolher(id, quieto) {
@@ -123,13 +126,13 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
       <Redondo rotulo="Desfazer o último golpe" onClick={() => at.desfazer()} disabled={!estado?.podeDesfazer || auto}><Undo2 /></Redondo>
       {!livre && <Redondo rotulo="Ver o molde dentro da pedra" ativo={molde} onClick={verMolde} className="comNome"><ScanEye /><small>Molde</small></Redondo>}
       {!licao && !livre && <Redondo rotulo="Deixar o artesão trabalhar sozinho" ativo={auto} onClick={trabalhar} className="comNome"><Bot /><small>Artesão</small></Redondo>}
+      {livre && <Redondo rotulo="Terminar a obra" onClick={aoTerminar} disabled={!m?.hits} className="comNome"><Check /><small>Terminar</small></Redondo>}
       <Girar dir={-1} at={at} />
     </div>
     <div className="ladoDir">
       <Forca valor={forcaVista} faixa={estado?.faixa} pede={pede} travada={auto} aoMudar={mudarForca} />
       <Girar dir={1} at={at} />
     </div>
-    {livre && !pronta && m?.hits > 0 && <button type="button" className="pastilha encerrar" onClick={() => { som.clique(); aoTerminar(); }}><Check /> Terminar</button>}
     {pronta && <div className="pronta"><Botao tipo="forte" onClick={aoTerminar}><Award /> {licao ? 'Entregar ao Mestre' : 'Expor a obra'}</Botao></div>}
     <Bandeja atual={naMao} liberadas={sessao.ferramentas} sugeridas={sugeridas} travada={auto} aoEscolher={escolher} />
 
@@ -153,7 +156,7 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
       {!livre && <p className="menuDica">{ETAPAS[etapa].dica}</p>}
       <div className="menuLista">
         <button type="button" onClick={() => { at.recentrar(); setMenu(false); }}><Crosshair /> Recentrar a vista</button>
-        <button type="button" onClick={() => { setMenu(false); aoAjustar({ dicaGesto: false }); }}><HelpCircle /> Como se joga</button>
+        <button type="button" onClick={() => { setMenu(false); aoAjuda(); }}><HelpCircle /> Como se joga</button>
         <button type="button" role="switch" aria-checked={ajustes.som} onClick={() => aoAjustar({ som: !ajustes.som })}><Volume2 /> Som <span className="chave" /></button>
         <button type="button" role="switch" aria-checked={ajustes.vibrar} onClick={() => aoAjustar({ vibrar: !ajustes.vibrar })}><Vibrate /> Vibração <span className="chave" /></button>
         {!licao && <button type="button" onClick={() => { setMenu(false); aoTerminar(); }} disabled={!m?.hits}><Check /> Terminar a obra agora</button>}

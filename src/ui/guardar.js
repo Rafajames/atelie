@@ -44,11 +44,12 @@ async function com(loja, modo, fn) {
 }
 const calmo = (p, padrao = null) => p.catch(e => { console.warn('Ateliê: não deu para usar o armazenamento.', e); return padrao; });
 
-// A peça em andamento: { sessao, salvo: ArrayBuffer, metricas, etapa, quando, foto: Blob }
+// Peças em andamento: { sessao, salvo: ArrayBuffer, metricas, etapa, etapas, quando, foto: Blob }.
+// Há duas vagas, 'obra' e 'mestre' (moldes e prova), para uma não apagar a outra.
 export const bancada = {
-  ler: () => calmo(com('bancada', 'readonly', s => s.get('atual'))),
-  gravar: v => calmo(com('bancada', 'readwrite', s => s.put(v, 'atual')).then(() => true), false),
-  limpar: () => calmo(com('bancada', 'readwrite', s => s.delete('atual'))),
+  ler: vaga => calmo(com('bancada', 'readonly', s => s.get(vaga))),
+  gravar: (vaga, v) => calmo(com('bancada', 'readwrite', s => s.put(v, vaga)).then(() => true), false),
+  limpar: vaga => calmo(com('bancada', 'readwrite', s => s.delete(vaga))),
 };
 export const fotos = {
   ler: id => calmo(com('fotos', 'readonly', s => s.get(String(id)))),

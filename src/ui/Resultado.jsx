@@ -24,18 +24,18 @@ export default function Resultado({ r, nivel, aoRenomear, aoNova, aoInicio }) {
       {!livre && <Estrelas n={r.estrelas} grande />}
       {livre ? <label className="batizar"><span>Dê um nome à obra</span><input value={r.nome} maxLength={40} onChange={e => aoRenomear(e.target.value)} onFocus={e => e.target.select()} /></label> : <Titulo giz>{r.nome}</Titulo>}
       <p className="placaPedra">{pedra.name}</p>
-      {!livre && <p className="nota"><b>{r.nota}</b><span>{r.conceito}{r.nota < PASS_SCORE && r.xp != null ? '. O Mestre pede outra.' : ''}</span></p>}
+      {!livre && <p className="nota"><b>{r.nota}</b><span>{r.conceito}{r.nota < PASS_SCORE && (r.licaoId || r.tipo === 'molde') ? '. O Mestre pede outra.' : ''}</span></p>}
       <dl className="dados">
         {!livre && <div><dt>Semelhança</dt><dd>{Math.round(r.m.similarity)}%</dd></div>}
         <div><dt>Acabamento</dt><dd>{Math.round(r.m.finish)}%</dd></div>
         <div><dt>Golpes certos</dt><dd>{Math.round(r.m.precise)}%</dd></div>
         <div><dt>Lascas</dt><dd>{r.m.chips}</dd></div>
       </dl>
-      {r.xp > 0 && <p className="xp">+{r.xp} de experiência</p>}
-      <Novidades nivel={nivel} novas={r.novas} />
+      {r.xp > 0 && <p className="xp">+{r.xp} de experiência{r.novas?.length ? `. Você chegou ao nível ${nivel}!` : ''}</p>}
       <Botao tipo="forte" className="largo" onClick={mandar} disabled={!r.foto}><Share2 /> Compartilhar foto</Botao>
       <div className="dupla"><Botao onClick={aoNova}><Hammer /> {r.licaoId ? 'Lições' : 'Nova obra'}</Botao><Botao onClick={aoInicio}><Home /> Início</Botao></div>
       <p className="recado" role="status">{recado || 'Guardada na sua galeria.'}</p>
+      <Novidades nivel={nivel} novas={r.novas} />
     </div>
   </section>;
 }

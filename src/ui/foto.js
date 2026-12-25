@@ -1,18 +1,19 @@
-// Foto para compartilhar: a peça na vitrine com uma plaquinha de museu embaixo.
+// Foto para compartilhar: a peça na vitrine, num passe-partout de gesso com a legenda embaixo.
 export async function emoldurar(blob, { nome, pedra, nota }) {
   const img = await createImageBitmap(blob);
   try { await Promise.all([document.fonts.load('600 60px Cinzel'), document.fonts.load('500 34px "Alegreya Sans"')]); } catch { /* usa a fonte do sistema */ }
-  const L = 1080, A = 1350, c = document.createElement('canvas'); c.width = L; c.height = A;
-  const g = c.getContext('2d'), e = Math.max(L / img.width, A / img.height);
-  g.drawImage(img, (L - img.width * e) / 2, (A - img.height * e) / 2, img.width * e, img.height * e);
-  const x = 60, y = A - 236, l = L - 120, a = 176;
-  g.shadowColor = 'rgba(20,14,8,.45)'; g.shadowBlur = 40; g.shadowOffsetY = 14; g.fillStyle = '#f4efe6'; g.fillRect(x, y, l, a); g.shadowColor = 'transparent';
-  g.fillStyle = '#a8452e'; g.fillRect(x, y, 12, a);
-  g.fillStyle = '#2b2723'; g.textBaseline = 'alphabetic';
-  let t = 58; do { g.font = `600 ${t}px Cinzel, serif`; t -= 2; } while (g.measureText(nome).width > l - 90 && t > 28);
-  g.fillText(nome, x + 48, y + 82);
-  g.font = '500 34px "Alegreya Sans", sans-serif'; g.fillStyle = '#5f574d'; g.fillText(nota == null ? pedra : `${pedra}, nota ${nota}`, x + 48, y + 134);
-  g.textAlign = 'right'; g.font = '600 26px Cinzel, serif'; g.fillStyle = '#a8452e'; g.fillText('Ateliê', x + l - 40, y + 134);
+  const L = 1080, M = 46, l = L - 2 * M, a = Math.round(l * 1.25), A = M + a + 196, c = document.createElement('canvas'); c.width = L; c.height = A;
+  const g = c.getContext('2d'), e = Math.max(l / img.width, a / img.height), sl = l / e, sa = a / e;
+  g.fillStyle = '#f4efe6'; g.fillRect(0, 0, L, A);
+  g.drawImage(img, (img.width - sl) / 2, (img.height - sa) / 2, sl, sa, M, M, l, a);
+  g.strokeStyle = 'rgba(74,58,38,.35)'; g.lineWidth = 2; g.strokeRect(M - 1, M - 1, l + 2, a + 2);
+  const y = M + a;
+  let t = 58; do { g.font = `600 ${t}px Cinzel, serif`; t -= 2; } while (g.measureText(nome).width > l - 200 && t > 28);
+  g.fillStyle = '#2b2723'; g.fillText(nome, M, y + 82);
+  const w = Math.min(320, g.measureText(nome).width);
+  g.strokeStyle = '#a8452e'; g.lineCap = 'round'; g.lineWidth = 5; g.beginPath(); g.moveTo(M + 3, y + 104); g.bezierCurveTo(M + w * 0.3, y + 97, M + w * 0.6, y + 108, M + w, y + 100); g.stroke();
+  g.font = '500 34px "Alegreya Sans", sans-serif'; g.fillStyle = '#574f45'; g.fillText(nota == null ? pedra : `${pedra}, nota ${nota}`, M, y + 152);
+  g.textAlign = 'right'; g.font = '600 30px Cinzel, serif'; g.fillStyle = '#a8452e'; g.fillText('Ateliê', L - M, y + 152);
   img.close?.();
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
 }
