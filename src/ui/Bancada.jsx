@@ -8,7 +8,8 @@ import { acharPedra, ETAPAS, FERRAMENTAS } from './motor.js';
 
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-function Etapas({ etapa, etapas }) {
+function Etapas({ etapa, etapas, livre, acabamento }) {
+  if (livre) return <div className="etapas unica"><span className="trilho"><i style={{ transform: `scaleX(${lim((acabamento || 0) / 100)})` }} /></span><b>Acabamento da pedra</b></div>;
   return <ol className="etapas" aria-label="Etapas da obra">{ETAPAS.map((e, i) => <li key={e.id} className={i < etapa ? 'feita' : i === etapa ? 'agora' : ''}>
     <span className="trilho"><i style={{ transform: `scaleX(${lim(etapas?.[i] || 0)})` }} /></span><b>{e.nome}</b>
   </li>)}</ol>;
@@ -47,8 +48,7 @@ function Girar({ dir, at }) {
 }
 
 // O rolo de linho com as cinco ferramentas. A escolhida sai do bolso.
-function Bandeja({ atual, liberadas, etapa, travada, aoEscolher }) {
-  const sugeridas = ETAPAS[etapa]?.sugeridas || [];
+function Bandeja({ atual, liberadas, sugeridas, travada, aoEscolher }) {
   return <div className={'bandeja' + (travada ? ' travada' : '')} role="radiogroup" aria-label="Ferramentas">{FERRAMENTAS.map(f => {
     const presa = !liberadas.includes(f.id);
     return <button type="button" key={f.id} role="radio" aria-checked={atual === f.id} aria-label={`${f.nome}. ${presa ? 'Ainda não liberada' : f.uso}`} disabled={presa || travada}
@@ -69,6 +69,9 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
   const [confirma, setConfirma] = useState(false);
   const pedra = acharPedra(sessao.pedraId), livre = sessao.tipo === 'livre', m = estado?.metricas, etapa = estado?.etapa ?? 0;
   const etapaVista = useRef(null);
+  // Com o artesão trabalhando, quem manda na ferramenta e na força é o motor.
+  const naMao = (auto && estado?.ferramenta) || ferramenta, forcaVista = (auto && estado?.faixa?.ideal) || forca;
+  const sugeridas = livre ? [] : estado?.sugerida ? [estado.sugerida] : ETAPAS[etapa].sugeridas;
 
   // Põe o motor no estado dos controles sempre que uma peça abre.
   useEffect(() => {
@@ -81,7 +84,7 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
   useEffect(() => {
     if (carregando || !estado || etapaVista.current !== null) return;
     etapaVista.current = etapa;
-    const boa = ETAPAS[etapa].sugeridas.find(id => sessao.ferramentas.includes(id));
+    const boa = sugeridas.find(id => sessao.ferramentas.includes(id));
     if (boa && boa !== ferramenta) escolher(boa, true);
   }, [estado, carregando]);
 
@@ -91,7 +94,9 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
   }
   const mudarForca = v => { setForca(v); at.forca(v); };
   const verMolde = () => { const v = !molde; setMolde(v); at.molde(v); if (v) aoUsarMolde(); };
-  const trabalhar = () => { const v = !auto; setAuto(v); at.auto(v); aoAvisar('info', v ? 'O artesão assumiu a bancada. Toque de novo para voltar a esculpir.' : 'A bancada é sua de novo.'); };
+  useEffect(() => { if (pronta && auto) largar(); }, [pronta]);
+  function largar() { setAuto(false); at.auto(false); setFerramenta(naMao); at.ferramenta(naMao); setForca(forcaVista); at.forca(forcaVista); }
+  const trabalhar = () => { const v = !auto; if (v) { setAuto(true); at.auto(true); } else largar(); aoAvisar('info', v ? 'O artesão assumiu a bancada. Toque de novo para voltar a esculpir.' : 'A bancada é sua de novo.'); };
 
   // Atalhos do computador.
   const atalhos = useRef(null);
@@ -105,12 +110,12 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
   useEffect(() => { const f = e => atalhos.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
   return <section className="bancada">
-    <header className="bTopo">
+    <div className="faixaTopo"><header className="bTopo">
       <Redondo rotulo="Guardar e voltar" onClick={aoSair}><ArrowLeft /></Redondo>
       <div className="bNome"><h1>{sessao.nome}</h1><p>{pedra.name}</p></div>
       <Redondo rotulo="Menu" onClick={() => { setConfirma(false); setMenu(true); }}><Menu /></Redondo>
     </header>
-    <Etapas etapa={etapa} etapas={estado?.etapas} />
+    <Etapas etapa={etapa} etapas={estado?.etapas} livre={livre} acabamento={m?.finish} /></div>
     {licao && <p className="objetivo"><span><b>Objetivo:</b> {licao.goalText}</span><em>{progresso}</em></p>}
     <div className="avisos" aria-live="polite">{aviso && <p key={aviso.id} className={'aviso ' + aviso.tipo}>{aviso.texto}</p>}</div>
 
@@ -121,11 +126,12 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
       <Girar dir={-1} at={at} />
     </div>
     <div className="ladoDir">
-      <Forca valor={forca} faixa={estado?.faixa} pede={pede} travada={auto} aoMudar={mudarForca} />
+      <Forca valor={forcaVista} faixa={estado?.faixa} pede={pede} travada={auto} aoMudar={mudarForca} />
       <Girar dir={1} at={at} />
     </div>
+    {livre && !pronta && m?.hits > 0 && <button type="button" className="pastilha encerrar" onClick={() => { som.clique(); aoTerminar(); }}><Check /> Terminar</button>}
     {pronta && <div className="pronta"><Botao tipo="forte" onClick={aoTerminar}><Award /> {licao ? 'Entregar ao Mestre' : 'Expor a obra'}</Botao></div>}
-    <Bandeja atual={ferramenta} liberadas={sessao.ferramentas} etapa={etapa} travada={auto} aoEscolher={escolher} />
+    <Bandeja atual={naMao} liberadas={sessao.ferramentas} sugeridas={sugeridas} travada={auto} aoEscolher={escolher} />
 
     {carregando && <div className="carregando"><span className="preparando"><i /> Trazendo o bloco de {pedra.name}</span></div>}
     {dica && !carregando && <div className="dicaGesto" onPointerDown={aoFecharDica}><div className="dicaCaixa">
@@ -144,7 +150,7 @@ export default function Bancada({ at, sessao, estado, aviso, pede, carregando, p
         {!livre && <Dado nome="Nota até aqui">{Math.round(m.score)}</Dado>}
         {livre && <Dado nome="Golpes">{m.hits}</Dado>}
       </dl>}
-      <p className="menuDica">{ETAPAS[etapa].dica}</p>
+      {!livre && <p className="menuDica">{ETAPAS[etapa].dica}</p>}
       <div className="menuLista">
         <button type="button" onClick={() => { at.recentrar(); setMenu(false); }}><Crosshair /> Recentrar a vista</button>
         <button type="button" onClick={() => { setMenu(false); aoAjustar({ dicaGesto: false }); }}><HelpCircle /> Como se joga</button>

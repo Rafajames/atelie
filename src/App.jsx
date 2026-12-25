@@ -10,11 +10,12 @@ import Bancada from './ui/Bancada.jsx';
 import Resultado, { Novidades } from './ui/Resultado.jsx';
 import Galeria from './ui/Galeria.jsx';
 import Aprendizado, { andamento, Escuta, FalaDoMestre, LicaoCumprida, proximaLicao } from './molde/Aprendizado.jsx';
-import { chisels, lessons, levelTitles, PASS_SCORE, techniques } from './molde/moldeData.js';
+import { lessons, levelTitles, PASS_SCORE, techniques } from './molde/moldeData.js';
 import { getMolde, levelFromXp, stars } from './molde/moldeEngine.js';
 
 const VERSAO = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 const TODAS = FERRAMENTAS.map(f => f.id);
+const LARGA = '(min-width:900px),(orientation:landscape) and (max-height:560px)'; // a mesma regra do style.css
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
 // Botão "Instalar", quando o navegador permite (Android e computador).
@@ -61,6 +62,8 @@ export default function App() {
   useEffect(() => gravarJogo(jogo), [jogo]);
   useEffect(() => gravarCarreira(carreira), [carreira]);
   useEffect(() => { som.mudo(!ajustes.som); }, [ajustes.som]);
+  // Vibração desligada vale para o jogo inteiro, inclusive para o motor, que vibra por conta própria.
+  useEffect(() => { try { if (ajustes.vibrar) delete navigator.vibrate; else navigator.vibrate = () => false; } catch { /* navegador sem vibração */ } }, [ajustes.vibrar]);
 
   // O navegador só libera o áudio depois de um toque.
   useEffect(() => {
@@ -100,6 +103,22 @@ export default function App() {
   // Descansa a placa de vídeo quando uma tela cobre a cena inteira.
   useEffect(() => { if (motor === 'pronto') at.current?.pausar(['nova', 'galeria', 'mestre', 'escuta'].includes(tela) && window.innerWidth < 900); }, [tela, motor]);
 
+  // Diz ao motor quanto da tela os controles cobrem, para a pedra ficar no meio do espaço livre.
+  const enquadrar = useCallback(() => {
+    const m = at.current, t = vivo.current.tela; if (!m?.margens) return;
+    const caixa = s => document.querySelector(s)?.getBoundingClientRect(), H = window.innerHeight, larga = matchMedia(LARGA).matches;
+    let g = null;
+    if (t === 'inicio') { const a = caixa('.letreiro'), b = caixa('.inicioBase'); if (a && b) g = larga ? { topo: 12, base: 60, esq: b.right, dir: 0 } : { topo: a.bottom - 6, base: H - b.top - 62, esq: 0, dir: 0 }; }
+    else if (t === 'bancada') { const a = caixa('.faixaTopo'), b = caixa('.bandeja'); if (a && b) g = larga ? { topo: a.bottom, base: 20, esq: b.right, dir: 140 } : { topo: a.bottom, base: b.height - 26, esq: 0, dir: 0 }; }
+    else if (t === 'resultado') { const p = caixa('.placa'); if (p) g = larga ? { topo: 10, base: 40, esq: 0, dir: p.width } : { topo: 8, base: p.height, esq: 0, dir: 0 }; }
+    if (g) { m.margens(g); m.recentrar(); }
+  }, []);
+  useEffect(() => {
+    if (motor !== 'pronto') return;
+    enquadrar(); window.addEventListener('resize', enquadrar);
+    return () => window.removeEventListener('resize', enquadrar);
+  }, [tela, motor, carregando, !!peca, resultado?.id]);
+
   const avisar = useCallback((tipo, texto, dura = 1900) => {
     clearTimeout(tAviso.current); ultimoAviso.current = performance.now();
     setAviso({ id: ultimoAviso.current, tipo, texto });
@@ -112,7 +131,7 @@ export default function App() {
       vivo.current.estado = e; setEstado(e);
       if (v.tela !== 'bancada' || !v.sessao) return;
       const l = lessons.find(x => x.id === v.sessao.licaoId);
-      if (l) {
+      if (l && e.etapas) {
         inicioEtapas.current ||= [...e.etapas];
         if (!v.fala && !v.cumprida && e.metricas.hits > 0 && andamento(l, e, inicioEtapas.current).v >= 1) { if (l.graded) setPronta(true); else if (!fechando.current) cumprir(l, e.metricas); }
         else if (l.graded) setPronta(false);
@@ -125,15 +144,15 @@ export default function App() {
       const certo = e.resultado === 'preciso';
       if (!v.jogoPendente) { v.jogoPendente = true; setTimeout(() => { v.jogoPendente = false; setJogo(j => ({ ...j, skill: Math.min(5, j.skill + v.ganho) })); v.ganho = 0; }, 3000); }
       v.ganho = (v.ganho || 0) + (certo ? 0.0025 : 0.0006);
-      if (v.ajustes.vibrar) navigator.vibrate?.({ preciso: 9, forte: 18, lasca: [45, 25, 45], trinca: [80, 40, 90], passou: [30, 30, 30] }[e.resultado] || 5);
       if (e.resultado === 'fraco' || e.resultado === 'forte') {
         clearTimeout(tPede.current); setPede(e.resultado === 'fraco' ? 'subir' : 'descer'); tPede.current = setTimeout(() => setPede(''), 900);
         if (performance.now() - ultimoAviso.current > 2600) avisar('info', e.resultado === 'fraco' ? 'Golpe fraco. Suba a força até a faixa vermelha.' : 'Forte demais. Desça a força até a faixa vermelha.');
-      } else if (!certo && (e.resultado !== 'errada' || performance.now() - ultimoAviso.current > 1500)) avisar('ruim', e.texto, 2400);
+      } else if (e.texto && !certo) { if (e.resultado !== 'errada') avisar('ruim', e.texto, 2200); else if (performance.now() - ultimoAviso.current > 1800) avisar('info', e.texto, 3600); }
     } else if (e.tipo === 'etapa') {
-      if (v.tela !== 'bancada' || v.sessao?.licaoId || !v.estado?.metricas?.hits) return;
-      som.conquista(); avisar('etapa', `Agora, ${ETAPAS[e.etapa].nome.toLowerCase()}. ${ETAPAS[e.etapa].dica}`, 4200);
-    } else if (e.tipo === 'pronto') { if (v.tela === 'bancada' && !v.sessao?.licaoId) { setPronta(true); som.conquista(); } }
+      // `etapa` é a que acabou de terminar; o motor já tocou o som.
+      const prox = ETAPAS[e.etapa + 1];
+      if (v.tela === 'bancada' && prox && v.estado?.metricas?.hits) avisar('etapa', `${ETAPAS[e.etapa].nome} pronto. ${prox.dica}`.replace('Forma pronto', 'Forma pronta'), 4600);
+    } else if (e.tipo === 'pronto') { if (v.tela === 'bancada') setPronta(true); }
     else if (e.tipo === 'quebrou') { setQuebrou(true); bancada.limpar(); setPeca(null); aberta.current = null; mudou.current = false; }
   };
 
@@ -151,7 +170,8 @@ export default function App() {
     } catch (x) { console.warn('Ateliê: não deu para guardar a peça.', x); mudou.current = true; }
   }, []);
   useEffect(() => {
-    const t = setInterval(() => { if (vivo.current.tela === 'bancada') guardarPeca(); }, 9000);
+    let adiadas = 0; // não guarda no meio de um golpe, a não ser que já faça meio minuto
+    const t = setInterval(() => { if (vivo.current.tela !== 'bancada') return; if (at.current?.esculpindo && ++adiadas < 6) return; adiadas = 0; guardarPeca(); }, 5000);
     const some = () => { if (document.hidden) guardarPeca(); };
     document.addEventListener('visibilitychange', some);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', some); };
@@ -188,7 +208,7 @@ export default function App() {
   }
   function continuar() {
     if (aberta.current === peca.sessao.chave) {
-      const e = vivo.current.estado; setSessao(peca.sessao); setPronta(!peca.sessao.licaoId && (peca.etapas || []).every(x => x >= 0.97)); setQuebrou(false); setResultado(null);
+      const e = vivo.current.estado; setSessao(peca.sessao); setPronta(!!peca.etapas && peca.etapas.every(x => x >= 0.97)); setQuebrou(false); setResultado(null);
       vivo.current.sessao = peca.sessao; usouMolde.current = true; fechando.current = false; if (e) setEstado(e); ir('bancada');
     } else comecar(peca.sessao, { salvo: peca.salvo });
   }
@@ -196,7 +216,7 @@ export default function App() {
     if (l.kind === 'listen') { setSessao(null); return ir('escuta', trocar); }
     comecar({ tipo: 'licao', licaoId: l.id, obraId: l.molde, pedraId: l.material, nome: l.title, ferramentas: l.tools, inicio: l.start || 'bloco' }, { conversa: true, trocar });
   };
-  const iniciarMolde = (mo, pedraId) => comecar({ tipo: 'molde', obraId: mo.id, pedraId, nome: mo.name, ferramentas: chisels.filter(c => c.level <= nivelXp).map(c => c.id) });
+  const iniciarMolde = (mo, pedraId) => comecar({ tipo: 'molde', obraId: mo.id, pedraId, nome: mo.name });
 
   // Soma experiência e devolve o que o Mestre ensina ao subir de nível.
   function ganharXp(xp, muda = c => c) {
@@ -236,7 +256,7 @@ export default function App() {
     setResultado({ id, tipo: s.tipo, licaoId: s.licaoId, obraId: s.obraId, pedraId: s.pedraId, nome: l ? getMolde(l.molde).name : s.nome, nota, estrelas: st, conceito: conceito(nota), m, xp, novas, foto: null });
     const novo = { id, project: l ? getMolde(l.molde).name : s.nome, material: pedra.name, materialId: pedra.id, quality: nota, grade: livre ? 'Livre' : conceito(nota), chips: m.chips, cracks: m.cracks, date: new Date().toLocaleDateString('pt-BR'), obraId: s.obraId, moldeId: s.tipo === 'molde' || l ? s.obraId : undefined, stars: livre ? null : st, livre };
     setJogo(j => { const g = [novo, ...j.gallery]; g.slice(60).forEach(x => fotos.apagar(x.id)); return { ...j, gallery: g.slice(0, 60) }; });
-    ir('resultado', true); at.current.vitrine(true); som.conquista();
+    ir('resultado', true); at.current.vitrine(true); if (!l && m.hits) som.conquista();
     await espera(900);
     try { const foto = await at.current.foto({ largura: 1080, altura: 1350 }); await fotos.gravar(id, foto); setResultado(r => (r?.id === id ? { ...r, foto } : r)); } catch (e) { console.warn('Ateliê: sem foto.', e); }
   }

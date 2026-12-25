@@ -2,7 +2,7 @@
 // (src/ui/Bancada.jsx); aqui ficam a lista, a conversa do Mestre e a lição de escuta.
 import { useState } from 'react';
 import { Check, ChevronRight, Lock } from 'lucide-react';
-import { moldes, lessons, techniques, levelTitles, chisels } from './moldeData.js';
+import { moldes, lessons, techniques, levelTitles } from './moldeData.js';
 import { getMolde, levelFromXp, stars } from './moldeEngine.js';
 import { som } from '../atelier/som.js';
 import { Barra, Botao, Folha, Maquete, Tela, Titulo } from '../ui/partes.jsx';
@@ -15,7 +15,7 @@ export const proximaLicao = carreira => lessons.find(l => !carreira.lessons[l.id
 // Quanto da lição já foi cumprido (0 a 1) e o texto que aparece ao lado do objetivo.
 export function andamento(licao, estado, inicio) {
   const m = estado?.metricas, meta = licao?.meta;
-  if (!m || !meta) return { v: 0, texto: '' };
+  if (!m || !meta || !estado.etapas) return { v: 0, texto: '' };
   if (meta.precisos) return { v: Math.min(1, m.streak / meta.precisos), texto: `${Math.min(m.streak, meta.precisos)} de ${meta.precisos}` };
   if (meta.nota) return { v: Math.min(1, m.score / meta.nota), texto: `nota ${Math.round(m.score)}` };
   const v0 = inicio?.[meta.etapa] ?? 0, v = estado.etapas[meta.etapa];
@@ -50,7 +50,7 @@ export default function Aprendizado({ carreira, aba, aoAba, aoVoltar, aoLicao, a
     </>}
 
     {aba === 'moldes' && <>
-      <p className="falaCurta">Peças torneadas para treinar a mão. Cada nível abre um molde novo{chisels.some(c => c.level > level) ? ' e ferramentas novas' : ''}.</p>
+      <p className="falaCurta">Peças torneadas para treinar a mão. Cada nível abre um molde novo.</p>
       <div className="pedras">{pedras.map(p => <PedraChip key={p.id} p={p} escolhida={p.id === pedraId} onClick={() => { som.golpe({ ferramenta: 'cinzel', forca: 0.35, dureza: p.hardness }); setPedra(p.id); }} />)}</div>
       <ul className="moldes">{moldes.map(mo => {
         const presa = mo.level > level, melhor = carreira.works.filter(w => w.moldeId === mo.id).reduce((a, w) => Math.max(a, w.score), 0);

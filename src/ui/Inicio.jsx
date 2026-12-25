@@ -14,7 +14,7 @@ export default function Inicio({ peca, carregando, erro, nivel, titulo, obras, a
       {erro ? <div className="avisoErro" role="alert"><b>A bancada 3D não abriu.</b><p>Feche outros aplicativos ou atualize o navegador e tente de novo.</p><Botao tipo="forte" onClick={() => location.reload()}>Tentar de novo</Botao></div> : <>
         {peca && <button type="button" className="continuar" onClick={aoContinuar} disabled={carregando}>
           <span className="continuarFoto"><Foto id="bancada" blob={peca.foto} obra={{ project: peca.sessao.nome, material: acharPedra(peca.sessao.pedraId).name, materialId: peca.sessao.pedraId, moldeId: peca.sessao.tipo === 'molde' || peca.sessao.tipo === 'licao' ? peca.sessao.obraId : undefined }} /></span>
-          <span className="continuarTexto"><b>Continuar</b><span>{peca.sessao.nome}</span><small>{etapa.nome}</small><Barra v={(peca.etapas || [0, 0, 0, 0]).reduce((a, b) => a + b, 0) / 4} /></span>
+          <span className="continuarTexto"><b>Continuar</b><span>{peca.sessao.nome}</span><small>{etapa.nome}</small>{peca.etapas && <Barra v={peca.etapas.reduce((a, b) => a + b, 0) / 4} />}</span>
           <Hammer className="continuarIcone" />
         </button>}
         <Botao tipo={peca ? 'claro' : 'forte'} className="largo" onClick={aoNova} disabled={carregando}><Hammer /> Nova obra</Botao>
