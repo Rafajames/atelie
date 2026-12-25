@@ -136,7 +136,7 @@ def muiraquita(X, Y, Z):
     d = np.maximum(d, -nar)
     # pernas de tras dobradas
     coxa = elipsoide(AX, Y, Z, (0.112, 0.150, 0.012), (0.050, 0.098, 0.078), giro_z=14)
-    d = np.minimum(np.maximum(d, -(np.abs(coxa) - 0.0045)), coxa)
+    d = np.minimum(np.maximum(d, -np.maximum(np.abs(coxa) - 0.0045, -d - 0.010)), coxa)  # sulco raso: a coxa continua presa ao corpo
     canela = capsula(AX, Y, Z, (0.134, 0.090, 0.040), (0.082, 0.074, 0.088), 0.026, 0.022)
     pe = elipsoide(AX, Y, Z, (0.066, 0.066, 0.100), (0.044, 0.020, 0.034), giro_y=-14)
     d = smin(d, smin(canela, pe, 0.012), 0.006)
@@ -148,7 +148,7 @@ def muiraquita(X, Y, Z):
                     capsula(AX, Y, Z, (0.131, 0.248, 0.056), (0.052, 0.236, 0.096), 0.025, 0.022))
     mao = elipsoide(AX, Y, Z, (0.040, 0.238, 0.098), (0.030, 0.028, 0.018))
     br = smin(br, mao, 0.012)
-    d = np.minimum(np.maximum(d, -(np.abs(br) - 0.0040)), br)
+    d = np.minimum(np.maximum(d, -np.maximum(np.abs(br) - 0.0045, -d - 0.010)), br)  # idem: sulco fundo soltaria o braco
     for dy in (-0.012, 0.004, 0.018):
         ded = capsula(AX, Y, Z, (0.050, 0.236 + dy, 0.116), (0.006, 0.236 + dy * 1.2, 0.116), 0.0040)
         d = np.maximum(d, -ded)
