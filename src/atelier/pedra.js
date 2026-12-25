@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 // Aparência de cada pedra. As regras (dureza etc.) ficam em src/data.js.
 export const APARENCIA = {
-  carrara: { a: '#ebe6de', b: '#c6c9cd', veio: '#6b747f', veio2: '#a3a8ae', escala: 2.3, largura: 0.036, forca: 0.72, fino: 0.45, nuvem: 0.9, polido: 0.13, sss: 1, po: '#f6f4ef' },
+  carrara: { a: '#e4dfd7', b: '#c0c4c9', veio: '#707985', veio2: '#a9aeb4', escala: 2.3, largura: 0.040, forca: 0.60, fino: 0.26, nuvem: 0.9, polido: 0.13, sss: 1, po: '#f6f4ef' },
   nero: { a: '#141417', b: '#26262b', veio: '#efeae0', veio2: '#8b8a88', escala: 2.0, largura: 0.020, forca: 0.95, fino: 0.5, nuvem: 0.6, polido: 0.09, sss: 0.15, po: '#a5a5aa' },
   rosa: { a: '#ecc9b8', b: '#d9a08c', veio: '#9c5c4c', veio2: '#f6e4da', escala: 2.1, largura: 0.026, forca: 0.55, fino: 0.42, nuvem: 0.95, polido: 0.15, sss: 0.9, po: '#f5e2d8' },
   sabao: { a: '#84917f', b: '#5e6d61', veio: '#3f4d45', veio2: '#a5ae98', escala: 2.6, largura: 0.035, forca: 0.45, fino: 0.5, nuvem: 1, polido: 0.34, sss: 0.35, po: '#c3cabd' },
@@ -91,15 +91,17 @@ vec3 corPedra(vec3 p, float f) {
   }
   vec4 n1 = texture(uRuido, q * 0.62 + w * 0.42);
   vec3 c = mix(uCorA, uCorB, smoothstep(0.36, 0.72, n1.r) * uPele.x);
-  // veios principais: finos, tortos, que aparecem e somem
-  vec3 s = q * 0.38 + w * 0.50 + (n1.rgb - 0.5) * 0.10;
-  float m1 = abs(texture(uRuido, s).g - 0.5);
-  float gross = uVeio.y * (0.35 + 1.5 * n1.g);
-  float v1 = (1.0 - smoothstep(gross * 0.15, gross, m1)) * smoothstep(0.30, 0.62, texture(uRuido, q * 0.33 + 0.21).r + 0.08);
-  float halo = (1.0 - smoothstep(0.0, gross * 4.5, m1)) * 0.28;
-  // veios finos
-  float m2 = abs(texture(uRuido, q * 1.1 + w * 0.7 + 0.5).r - 0.5);
-  float v2 = (1.0 - smoothstep(0.0, uVeio.y * 0.55, m2)) * smoothstep(0.42, 0.66, n1.g);
+  // veios principais: riscos longos em diagonal, tortos, que engrossam e somem
+  float corre = dot(q, vec3(0.62, 0.93, 0.35)) * 1.9 + w.x * 1.05 + w.y * 0.5 + (n1.g - 0.5) * 0.26;
+  float m1 = abs(fract(corre) - 0.5);
+  float presenca = smoothstep(0.40, 0.66, texture(uRuido, q * 0.29 + 0.21).r);
+  float gross = uVeio.y * (0.25 + 1.7 * presenca * n1.r * 1.6);
+  float v1 = (1.0 - smoothstep(gross * 0.12, gross, m1)) * (0.25 + 0.75 * presenca);
+  float halo = (1.0 - smoothstep(0.0, 0.17, m1)) * 0.26 * presenca;
+  // veios finos cruzados
+  float corre2 = dot(q, vec3(-0.75, 0.55, 0.62)) * 2.9 + w.z * 1.3 + (n1.b - 0.5) * 0.08;
+  float m2 = abs(fract(corre2) - 0.5);
+  float v2 = (1.0 - smoothstep(0.0, uVeio.y * 0.42, m2)) * smoothstep(0.46, 0.70, n1.g);
   c = mix(c, uCorVeio2, v2 * uVeio.w);
   c = mix(c, uCorVeio, clamp(v1 + halo, 0.0, 1.0) * uVeio.z);
   return c * (0.965 + 0.07 * texture(uRuido, p * 24.0).b);
@@ -131,7 +133,7 @@ float marcas(vec3 p, vec3 n, float f, float px) {
     vec2 d = vec2(cos(a), sin(a));
     float r = dot(q, vec2(-d.y, d.x));
     if (wg > 0.01) h += wg * (0.00066 * borda * (1.0 - smoothstep(0.0011, 0.0034, px)) * (abs(sin(r * 3.14159 / 0.0066 + sorteio(cel + 3.0) * 6.0)) - 0.64) + (texture(uRuido, p * 26.0).b - 0.5) * 0.0010 * (1.0 - smoothstep(0.0006, 0.0022, px)));
-    if (wc > 0.01) { float x = fract(r / 0.0145 + sorteio(cel + 5.0)); h += wc * (0.00085 * borda * (1.0 - smoothstep(0.0014, 0.0045, px)) * (x < 0.9 ? x / 0.9 - 0.5 : 0.5 - (x - 0.9) * 10.0) + (texture(uRuido, p * 30.0).b - 0.5) * 0.0004 * (1.0 - smoothstep(0.0005, 0.0018, px))); }
+    if (wc > 0.01) { float x = fract(r / 0.0145 + sorteio(cel + 5.0)); h += wc * (0.00060 * borda * (1.0 - smoothstep(0.0012, 0.0036, px)) * (x < 0.72 ? x / 0.72 - 0.5 : 0.5 - (x - 0.72) / 0.28) + (texture(uRuido, p * 30.0).b - 0.5) * 0.0004 * (1.0 - smoothstep(0.0005, 0.0018, px))); }
   }
   if (wr > 0.01) h += wr * (1.0 - smoothstep(0.0004, 0.0016, px)) * ((texture(uRuido, p * vec3(60.0, 17.0, 60.0)).b - 0.5) * 0.00042 + (texture(uRuido, p * vec3(19.0, 63.0, 29.0) + 0.3).b - 0.5) * 0.00036);
   return h;
@@ -231,7 +233,8 @@ export function criarMaterialMolde() {
         float linha = pow(f, 2.2);
         float corte = smoothstep(0.82, 1.0, abs(sin(vP.y * 3.14159 / 0.028)));
         float a = (linha * 0.85 + corte * 0.22 * (0.4 + f)) * uForca;
-        gl_FragColor = vec4(uCor, a); #include <colorspace_fragment>
+        gl_FragColor = vec4(uCor, a);
+        #include <colorspace_fragment>
       }`,
   });
 }

@@ -126,7 +126,7 @@ export class Pedra {
           if (alvo) { const a = alvo[p] / 16; if (v > a - 0.6) v = a - 0.6 < v ? min(v, max(a, v - 3)) : v; }
           v = lim(v, -AR, AR);
           d[p] = v;
-          f[p] = 128;
+          f[p] = 6;
           if (alvo && v < 0) { const c = this.classe(alvo[p] / 16); if (c >= 0) this.total[c]++; }
         }
       }
@@ -291,7 +291,7 @@ export class Pedra {
         const dx = (i - c[0]) * ir;
         const r2 = dx * dx + dy * dy + dz * dz;
         if (r2 >= 1) continue;
-        const w = (1 - r2) * (1 - r2);
+        const w = 1 - r2 * r2;
         let novo = old;
         if (alisar) {
           const m = (d[p - 1] + d[p + 1] + d[p - SY] + d[p + SY] + d[p - SZ] + d[p + SZ]) / 6;
@@ -310,8 +310,10 @@ export class Pedra {
         }
         const fo = f[p];
         if (fo < ate) {
-          if (fo < acab.minimo) marca++;
-          else { const inc = taxa * w * 255; f[p] = min(ate, fo + max(1, inc)); alisou++; }
+          // por cima da marca do cinzel a lixa até pega, mas rende bem menos
+          let inc = taxa * w * 255;
+          if (fo < acab.minimo) { marca++; inc *= 0.3; } else alisou++;
+          f[p] = min(ate, fo + max(1, inc));
         }
       }
     }
@@ -378,7 +380,7 @@ export class Pedra {
     const L = LADO + 1, L2 = L * L;
     tIdx.fill(-1);
     let nv = 0, ni = 0;
-    const est = { n: 0, soma: 0, somaErro: 0, acab: 0, polido: 0, maxPassou: 0, hist: new Uint16Array(HIST) };
+    const est = { n: 0, soma: 0, somaErro: 0, acab: 0, polido: 0, hist: new Uint16Array(HIST), fundo: new Uint16Array(HIST) };
     const cx = 0.5 - nx / 2, cy = -1.5, cz = 0.5 - nz / 2;
     const mm = h * 1000;
     const limDesb = this.margens.ponteiro + 1.9;
@@ -441,7 +443,7 @@ export class Pedra {
             const smm = sobra * mm;
             const er = max(0, abs(smm) - 1.4) / 30;
             est.somaErro += min(1, er) * (sobra < 0 ? 1.6 : 1);
-            if (sobra > 0) { est.soma += sobra; est.hist[min(HIST - 1, (sobra * 5) | 0)]++; } else { est.hist[0]++; if (-sobra > est.maxPassou) est.maxPassou = -sobra; }
+            if (sobra > 0) { est.soma += sobra; est.hist[min(HIST - 1, (sobra * 5) | 0)]++; } else { est.hist[0]++; est.fundo[min(HIST - 1, (-sobra * 5) | 0)]++; }
             if (sobra < limDesb) est.acab += ac;
             if (sobra < 1.3 && ac > 168) est.polido += (ac - 168) / 72 > 1 ? 1 : (ac - 168) / 72;
           }
@@ -472,18 +474,21 @@ export class Pedra {
 
   // Junta as estatísticas dos blocos num retrato da obra.
   retrato() {
-    let n = 0, soma = 0, erro = 0, acab = 0, polido = 0, maxP = 0;
-    const hist = new Float64Array(HIST);
+    let n = 0, soma = 0, erro = 0, acab = 0, polido = 0;
+    const hist = new Float64Array(HIST), fundo = new Float64Array(HIST);
     for (const b of this.blocos) {
       const e = b.est; if (!e || !e.n) continue;
-      n += e.n; soma += e.soma; erro += e.somaErro; acab += e.acab; polido += e.polido; if (e.maxPassou > maxP) maxP = e.maxPassou;
-      for (let i = 0; i < HIST; i++) hist[i] += e.hist[i];
+      n += e.n; soma += e.soma; erro += e.somaErro; acab += e.acab; polido += e.polido;
+      for (let i = 0; i < HIST; i++) { hist[i] += e.hist[i]; fundo[i] += e.fundo[i]; }
     }
     n = n || 1;
     let ac = 0, p98 = 0;
     for (let i = 0; i < HIST; i++) { ac += hist[i]; if (ac >= n * 0.985) { p98 = i === 0 ? 0 : (i + 0.5) / 5; break; } }
+    // passou do molde: só conta quando um trecho inteiro afundou, não um vértice perdido
+    let af = 0, maxP = 0;
+    for (let i = HIST - 1; i > 0; i--) { af += fundo[i]; if (af >= 14) { maxP = Math.max(0, (i + 1) / 5 - 0.8); break; } }
     const mm = this.h * 1000;
-    return { n, meanExcessMm: (soma / n) * mm, maxExcessMm: p98 * mm, maxOverMm: maxP > 0.45 ? maxP * mm : 0, erro: erro / n, acab: acab / n / 255, polido: polido / n };
+    return { n, meanExcessMm: (soma / n) * mm, maxExcessMm: p98 * mm, maxOverMm: maxP * mm, erro: erro / n, acab: acab / n / 255, polido: polido / n };
   }
 
   exportar() {

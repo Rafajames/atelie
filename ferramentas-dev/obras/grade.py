@@ -134,6 +134,8 @@ def limpar(d, h, min_parede=3.0, relato=None):
         relato['soltos'] = int(n - 1)
         d = np.where(solido & ~fica, h, d)
         solido = d < 0
+    if not min_parede:
+        return d, relato
     # paredes finas: o que some numa abertura de raio min_parede/2 e engrossado
     raio = min_parede / 2
     r = int(np.ceil(raio))
@@ -149,13 +151,19 @@ def limpar(d, h, min_parede=3.0, relato=None):
         perto_fino = ndi.distance_transform_edt(~fino)
         ganho = np.clip(1 - perto_fino / 5.0, 0, 1) * h * 1.1
         d = d - ndi.gaussian_filter(ganho, 1.0)
+        # o engrosso pode soltar um grao novo: confere de novo
+        pecas, n = ndi.label(d < 0)
+        if n > 1:
+            tam = ndi.sum(d < 0, pecas, range(1, n + 1))
+            d = np.where((d < 0) & (pecas != 1 + int(np.argmax(tam))), h, d)
     return d, relato
 
 
 def codificar(d, h):
     """[x, y, z] em metros -> bytes na ordem x + nx*(y + ny*z)."""
     q = np.clip(np.round(d / h * 16), -127, 127).astype(np.int8)
-    q[q == 0] = 1  # zero exato gera triangulos degenerados em qualquer extrator de malha
+    # zero exato gera triangulos degenerados em qualquer extrator de malha; o sinal fica como estava
+    q[q == 0] = np.where(d[q == 0] < 0, -1, 1)
     return np.transpose(q, (2, 1, 0)).tobytes(), q
 
 
