@@ -71,6 +71,9 @@ export class Cena {
     if (bancada && bancada.scene.getObjectByName('Prato')) {
       const b = bancada.scene.getObjectByName('Bancada'), p = bancada.scene.getObjectByName('Prato');
       bancada.scene.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = false; } });
+      // na vitrine, o pedestal de museu entra no lugar da bancada
+      this.bancada = b; this.pedestal = bancada.scene.getObjectByName('Pedestal');
+      if (this.pedestal) { this.pedestal.visible = false; this.scene.add(this.pedestal); }
       if (b) this.scene.add(b); this.giro.add(p);
     } else {
       const mad = new THREE.MeshStandardMaterial({ color: '#8b6a49', roughness: 0.8 }), mad2 = new THREE.MeshStandardMaterial({ color: '#a07c57', roughness: 0.75 });
@@ -85,5 +88,6 @@ export class Cena {
       if (t) { t.colorSpace = THREE.SRGBColorSpace; this.fundoV = this.esfera(t); this.fundoV.scale.x = -1; this.fundo.add(this.fundoV); }
     }
     if (this.fundoV) { this.fundoV.visible = liga; this.fundoMesh.visible = !liga; }
+    if (this.pedestal && this.bancada) { this.pedestal.visible = liga; this.bancada.visible = !liga; }
   }
 }
