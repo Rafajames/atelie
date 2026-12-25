@@ -1,0 +1,16 @@
+{
+  "vaso": {
+    "modelo": "vaso",
+    "nx": 100,
+    "ny": 128,
+    "nz": 92,
+    "h": 0.0045
+  },
+  "muiraquita": {
+    "modelo": "muiraquita",
+    "nx": 88,
+    "ny": 122,
+    "nz": 76,
+    "h": 0.0045
+  }
+}
