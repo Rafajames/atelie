@@ -35,6 +35,13 @@ def objetos():
     pecas, bracos = cena.montar(DADOS)
     for n, l in pecas.items():
         for o, m, _ in l:
+            bpy.ops.object.select_all(action='DESELECT')
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='SELECT')
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.mode_set(mode='OBJECT')
             if m in ('aco', 'ferro', 'aco_grosa'):
                 o.data.set_sharp_from_angle(angle=math.radians(32))
     for n, b in bracos.items():
@@ -58,10 +65,19 @@ def objetos():
         d.ratio = 5600 / (len(o.data.polygons) * 2)
         aplicar_mods(o)
         o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
-        v, f, U, V = b.manga(semente=1 if n == 'MaoCinzel' else 2)
+        v, f, uvm = b.manga(semente={'MaoCinzel': 1, 'MaoMartelo': 2}.get(n, 3))
         m = malha(n + '_manga', v, f)
+        uv = m.data.uv_layers.new(name='mh')
+        uv.data.foreach_set('uv', np.array([c for u in uvm for c in u], np.float32).ravel())
+        d = m.modifiers.new('d', 'DECIMATE')
+        d.ratio = 2300 / (len(m.data.polygons) * 2)
+        aplicar_mods(m)
+        m.data.polygons.foreach_set('use_smooth', [True] * len(m.data.polygons))
+        for x in (o, m):
+            x.modifiers.new('t', 'TRIANGULATE')
+            aplicar_mods(x)
         pecas[n] = [(o, 'pele', b), (m, 'linho', b)]
-        diz(n, 'pele', len(o.data.polygons), 'manga', len(m.data.polygons) * 2)
+        diz(n, 'pele', len(o.data.polygons), 'manga', len(m.data.polygons))
     return pecas, bracos
 
 

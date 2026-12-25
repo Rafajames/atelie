@@ -49,12 +49,15 @@ def mix(a, b, t):
 
 # ---------- rasterização ----------------------------------------------------
 def rasterizar(uv, res):
-    """uv: (T,3,2). Devolve índice de triângulo (-1 = vazio) e baricêntricas por texel."""
+    """uv: (T,3,2). Devolve índice de triângulo (-1 = vazio) e baricêntricas por texel.
+    Texels a menos de 1 px da borda também entram, para lascas finas não pegarem a cor do vizinho."""
     tid = np.full((res, res), -1, np.int32)
     bar = np.zeros((res, res, 3), np.float32)
+    tid2 = tid.copy()
+    bar2 = bar.copy()
     q = uv * res - 0.5
-    mn = np.floor(q.min(1)).astype(int)
-    mx = np.ceil(q.max(1)).astype(int)
+    mn = np.floor(q.min(1)).astype(int) - 1
+    mx = np.ceil(q.max(1)).astype(int) + 1
     for t in range(len(q)):
         x0, y0 = max(mn[t, 0], 0), max(mn[t, 1], 0)
         x1, y1 = min(mx[t, 0], res - 1), min(mx[t, 1], res - 1)
@@ -62,17 +65,27 @@ def rasterizar(uv, res):
             continue
         a, b, c = q[t]
         d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-        if abs(d) < 1e-9:
+        if abs(d) < 1e-7:
             continue
         X, Y = np.arange(x0, x1 + 1)[None, :], np.arange(y0, y1 + 1)[:, None]
         w1 = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d
         w2 = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d
         w0 = 1 - w1 - w2
         m = (w0 >= -.02) & (w1 >= -.02) & (w2 >= -.02)
+        W = np.stack([w0, w1, w2], -1)
         if m.any():
-            sub = tid[y0:y1 + 1, x0:x1 + 1]
-            sub[m] = t
-            bar[y0:y1 + 1, x0:x1 + 1][m] = np.stack([w0, w1, w2], -1)[m]
+            tid[y0:y1 + 1, x0:x1 + 1][m] = t
+            bar[y0:y1 + 1, x0:x1 + 1][m] = W[m]
+        k = 1.0 / abs(d)
+        f = (w0 >= -k * np.hypot(*(c - b))) & (w1 >= -k * np.hypot(*(c - a))) & (w2 >= -k * np.hypot(*(b - a)))
+        sub = tid2[y0:y1 + 1, x0:x1 + 1]
+        f &= sub < 0
+        if f.any():
+            sub[f] = t
+            C = np.clip(W[f], 0, 1)
+            bar2[y0:y1 + 1, x0:x1 + 1][f] = C / C.sum(1, keepdims=True)
+    v = (tid < 0) & (tid2 >= 0)
+    tid[v], bar[v] = tid2[v], bar2[v]
     return tid, bar
 
 
@@ -145,7 +158,8 @@ def pele(rep, mao, unha, ao, sem):
     Lh, Rh, Ph = mao.L, mao.R, mao.P
     l = (rep - punho) @ Lh
     # dorso (+1) ou palma (-1), pela normal da mão parada aproximada: lado do osso
-    cor = np.tile(srgb(.690, .468, .345), (n, 1))
+    cor = np.tile(srgb(.640, .430, .312), (n, 1))
+    perto = suave(.0235, .0140, dist)          # some longe dos dedos, para a ruga não atravessar a mão
     alt = np.zeros(n, np.float32)
     rug = np.full(n, .56, np.float32)
     n1 = fbm(rep * 70 + sem, 4)
@@ -180,21 +194,22 @@ def pele(rep, mao, unha, ao, sem):
             t = ((p - j[i]) @ d) * mm + 1.3 * ruido(p * 260 + sem + i) + .5 * ruido(p * 700)
             r = sum(np.exp(-((t - x) / larg) ** 2) for x in linhas)
             env = np.exp(-(t / 7.5) ** 2)
-            ruga[sel] += r * ds * forca * env
-            verm[sel] += ds * np.exp(-(t / 8.5) ** 2) * .75
+            fr = forca * (.30 if k == 1 and i == 1 else .62)
+            ruga[sel] += r * ds * fr * env * perto[sel]
+            verm[sel] += ds * np.exp(-(t / 8.5) ** 2) * .75 * perto[sel]
             r = sum(np.exp(-((t - x) / .55) ** 2) for x in (-1.2, 1.0))
-            ruga[sel] += r * pal * .9
+            ruga[sel] += r * pal * .55 * perto[sel]
         ponta = ((p - j[3]) @ eixo_d[2]) * mm
-        verm[sel] += suave(-16, 2, ponta) * .55
-        claro[sel] += pal * .55
+        verm[sel] += suave(-16, 2, ponta) * .55 * perto[sel]
+        claro[sel] += pal * .55 * perto[sel]
     # costas da mão e nós
     for k in (2, 3, 4, 5):
         d = np.linalg.norm(rep - (mao.j[k][0] - Ph * .008), axis=1) * mm
         verm += np.exp(-(d / 13) ** 2) * .62
     pal_g = suave(.0, .012, (rep - punho) @ Ph - .010) * suave(.0, .03, l)
     claro = np.maximum(claro, pal_g * .6 * (dist > .012))
-    cor = mix(cor, srgb(.80, .585, .47), np.clip(claro, 0, .8))
-    cor = mix(cor, srgb(.690, .345, .262), np.clip(verm * .62, 0, .55))
+    cor = mix(cor, srgb(.745, .540, .425), np.clip(claro, 0, .8))
+    cor = mix(cor, srgb(.640, .330, .245), np.clip(verm * .55, 0, .48))
     cor *= (1 + .075 * n1 + .05 * n2)[:, None]
     # manchas quentes e pintas
     cor = mix(cor, srgb(.60, .36, .25), suave(.25, .8, fbm(rep * 38 + 9 + sem, 3)) * .35)
@@ -202,11 +217,6 @@ def pele(rep, mao, unha, ao, sem):
     cor = mix(cor, srgb(.42, .25, .17), pin * .35)
     cor *= (1 - .30 * np.clip(ruga, 0, 1))[:, None]
     alt += -.00026 * np.clip(ruga, 0, 1.3) + .00004 * n3 + .00005 * n2
-    # tendões e veias de leve nas costas da mão
-    veia = fbm(rep * np.array([45, 45, 45]) + 77 + sem, 2)
-    v = np.exp(-(veia / .055) ** 2) * suave(-.02, .02, l) * suave(.115, .08, l) * (1 - np.clip(claro * 2, 0, 1))
-    alt += .00035 * v
-    cor = mix(cor, srgb(.52, .40, .345), v * .22)
     # unhas
     u = np.clip(unha, 0, 1)
     borda = np.clip(u * (1 - u) * 4, 0, 1)
@@ -220,11 +230,11 @@ def pele(rep, mao, unha, ao, sem):
     # sombra avermelhada nas dobras
     a = np.clip(ao, .02, 1)
     cor *= np.stack([a ** .42, a ** .72, a ** .80], 1)
-    # pó de pedra: mais nos nós, nas pontas e em volta
-    po = fbm(rep * 95 + 5 + sem, 4) + .30 * fbm(rep * 900 + sem, 2) + .42 * np.clip(verm, 0, 1) - .10
-    po = suave(.22, .85, po) * .60 * (1 - .6 * suave(.4, .7, u)) * suave(-.09, .03, l)
-    po = np.clip(po + .45 * np.clip(ruga, 0, 1) * suave(.0, .5, fbm(rep * 60 + 3 + sem, 2) + .15) * .5, 0, .62)
-    cor = mix(cor, srgb(.855, .825, .780), po)
+    # pó de pedra: véu fino, mais forte nos nós e nas pontas dos dedos, sem virar mancha
+    veu = suave(-.35, .75, fbm(rep * 60 + 5 + sem, 4)) * (.75 + .5 * suave(-.2, .6, fbm(rep * 700 + sem, 2)))
+    po = veu * (.10 + .30 * np.clip(verm, 0, 1) + .10 * perto) * (1 - .6 * suave(.4, .7, u)) * suave(-.10, .02, l)
+    po = np.clip(po + .22 * np.clip(ruga, 0, 1) * veu, 0, .42)
+    cor = mix(cor, srgb(.840, .800, .745), po)
     rug = np.clip(rug + .30 * po - .06 * n2, .3, .95)
     return cor, alt, rug, np.zeros(n, np.float32)
 
@@ -233,7 +243,7 @@ def linho(uvm, P, ao, sem):
     """uvm: (volta em metros, comprimento em metros) para a trama acompanhar a manga."""
     n = len(P)
     a, b = uvm[:, 0], uvm[:, 1]
-    pas = .00115
+    pas = .0017
     z0 = np.zeros(n)
     fio1 = np.sin(a / pas * np.pi) ** 2
     fio2 = np.sin(b / pas * np.pi) ** 2
@@ -242,13 +252,13 @@ def linho(uvm, P, ao, sem):
     e1 = ruido(np.stack([np.floor(a / pas) * .37 + sem, b * 28, z0], 1))
     e2 = ruido(np.stack([a * 28, np.floor(b / pas) * .37 + sem, z0 + 5], 1))
     esc = np.where(xadrez > 0, e1, e2)
-    cor = np.tile(srgb(.725, .655, .535), (n, 1))
-    cor *= (1 + .16 * esc + .07 * (trama - .5) + .06 * fbm(P * 24 + sem, 3))[:, None]
+    cor = np.tile(srgb(.715, .640, .545), (n, 1))
+    cor *= (1 + .13 * esc + .05 * (trama - .5) + .06 * fbm(P * 24 + sem, 3))[:, None]
     q = np.clip(ao, .02, 1)
     cor *= np.stack([q ** .62, q ** .72, q ** .82], 1)
-    po = suave(.15, .8, fbm(P * 32 + 11 + sem, 4) + .1) * .45
+    po = suave(-.2, .9, fbm(P * 26 + 11 + sem, 4)) * .30
     cor = mix(cor, srgb(.86, .84, .80), po)
-    alt = .00016 * trama + .00010 * esc + .0007 * fbm(P * 55 + sem, 3)
+    alt = .00022 * trama + .00012 * esc + .0006 * fbm(P * 50 + sem, 3)
     return cor, alt, np.full(n, .93, np.float32), np.zeros(n, np.float32)
 
 
@@ -279,7 +289,7 @@ def madeira(P, eixo, o, ao, sem, escuro=0.0, pega=None, batida=None):
         rug += .15 * am
     a = np.clip(ao, .02, 1)
     cor *= np.stack([a ** .55, a ** .68, a ** .78], 1)
-    po = suave(.30, .95, fbm(P * 75 + 21 + sem, 4) + .12) * .38
+    po = suave(-.1, .95, fbm(P * 60 + 21 + sem, 4)) * .20
     cor = mix(cor, srgb(.86, .83, .78), po)
     return cor, alt, np.clip(rug + .2 * po, .3, .95), np.zeros(n, np.float32)
 
@@ -290,23 +300,23 @@ def aco(P, ao, borda, sem, fio=None, topo=None, tom=1.0, dentes=None):
     n1 = fbm(P * 130 + sem, 4)
     n2 = fbm(P * 520 + sem, 3)
     risco = ruido(np.stack([P[:, 0] * 1900, P[:, 1] * 60, P[:, 2] * 1900], 1) + sem)
-    cor = np.tile(srgb(.400, .392, .385) * tom, (n, 1))
+    cor = np.tile(srgb(.560, .550, .540) * tom, (n, 1))
     cor *= (1 + .20 * n1 + .10 * n2)[:, None]
-    cor = mix(cor, srgb(.415, .300, .225), suave(.30, .85, fbm(P * 85 + 40 + sem, 4)) * .42)
+    cor = mix(cor, srgb(.440, .330, .255), suave(.30, .95, fbm(P * 85 + 40 + sem, 4)) * .34)
     rug = .50 + .16 * n1 + .05 * n2
     vivo = suave(.25, .75, borda + .35 * n1)
     if fio is not None:
         vivo = np.maximum(vivo, fio)
     if topo is not None:
         vivo = np.maximum(vivo, topo * (.75 + .35 * n1))
-    cor = mix(cor, srgb(.760, .752, .740), np.clip(vivo, 0, 1) * .85)
+    cor = mix(cor, srgb(.830, .822, .810), np.clip(vivo, 0, 1) * .85)
     rug = rug * (1 - vivo * .42)
     alt = .00012 * n1 + .00004 * n2 + .00002 * risco * (.3 + vivo)
     if dentes is not None:
         alt += dentes
     a = np.clip(ao, .02, 1)
     cor *= (a ** .55)[:, None]
-    po = suave(.45, 1.0, fbm(P * 90 + 61 + sem, 4) + .1) * .30
+    po = suave(.0, 1.0, fbm(P * 70 + 61 + sem, 4)) * .14
     cor = mix(cor, srgb(.84, .82, .78), po)
     return cor, alt, np.clip(rug + .35 * po, .22, .95), np.clip(.96 - po * 1.6, 0, 1).astype(np.float32)
 

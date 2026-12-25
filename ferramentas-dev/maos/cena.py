@@ -49,7 +49,7 @@ class BracoPosado:
         self.punho = M @ (m.punho - c) + self.C
         self.s = (self.v - self.punho) @ self.F     # distância do punho ao longo do antebraço
 
-    def manga(self, ini=0.102, fim=0.56, n=30, semente=1):
+    def manga(self, ini=0.102, fim=0.56, n=56, semente=1):
         """Manga de linho arregaçada, justa no antebraço e com dobras."""
         from mathutils import noise, Vector
         F = self.F
@@ -73,37 +73,50 @@ class BracoPosado:
             k = min(s_, .20)
             r = linha(np.full(n, k), t) @ co
             return r
-        an, dob = [], []
-        prof = [  # (s, folga sobre o braço) : boca virada para dentro, duas voltas de punho dobrado e corpo da manga
-            (.030, .0005), (.012, .0012), (.004, .0030), (.000, .0060), (.0015, .0088), (.007, .0102), (.018, .0108), (.028, .0108), (.0335, .0100), (.0355, .0078),
-            (.0370, .0098), (.041, .0126), (.050, .0136), (.060, .0136), (.0665, .0126), (.0690, .0098), (.0705, .0080)]
-        corpo = np.linspace(.080, fim - ini, 20)
+        an = []
+        prof = [  # (s, folga sobre o braço): boca virada para dentro, duas voltas de punho dobrado e corpo da manga
+            (.030, .0005), (.012, .0012), (.004, .0030), (.000, .0060), (.0015, .0088), (.007, .0104), (.012, .0109), (.018, .0111), (.024, .0111), (.029, .0108), (.0335, .0098), (.0355, .0076),
+            (.0370, .0098), (.041, .0127), (.046, .0137), (.052, .0140), (.058, .0139), (.063, .0133), (.0668, .0120), (.0690, .0096), (.0708, .0080)]
         for s_, g in prof:
-            an.append((ini + s_, g, .35))
-        for s_ in corpo:
-            an.append((ini + s_, .0095 + .012 * np.clip((s_ - .07) / .15, 0, 1) + .012 * np.clip((s_ - .2) / .3, 0, 1), 1.0))
+            an.append((ini + s_, g, .30))
+        for s_ in np.linspace(.076, fim - ini, 62):
+            an.append((ini + s_, .0088 + .013 * np.clip((s_ - .07) / .15, 0, 1) + .012 * np.clip((s_ - .2) / .3, 0, 1), 1.0))
         out = []
         for s_, g, am in an:
-            k = min(s_, .235)
-            c = self.punho + F * s_ + U * np.polyval(cx, min(k, .20)) + V * np.polyval(cy, min(k, .20))
+            k = min(s_, .20)
+            c = self.punho + F * s_ + U * np.polyval(cx, k) + V * np.polyval(cy, k)
             r = raio(s_)
-            r = r * (1 - .25 * np.clip((s_ - .2) / .3, 0, 1)) + .25 * np.clip((s_ - .2) / .3, 0, 1) * r.mean()
+            z = np.clip((s_ - .2) / .3, 0, 1)
+            r = r * (1 - .3 * z) + .3 * z * r.mean()
             d = np.zeros(n)
             for i in range(n):
-                p = Vector((np.cos(t[i]) * 1.1 + semente * 7, np.sin(t[i]) * 1.1, s_ * 30 + .8 * np.sin(t[i] + semente)))
-                a = noise.noise(p)
-                a2 = noise.noise(p * 2.1 + Vector((3, 5, 9)))
-                d[i] = .0062 * (1 - abs(a) * 3.2) + .0026 * a2
-            r = r + g + d * am * (1 if am == 1 else 1) * np.clip(.35 + (s_ - ini) / .10, 0, 1)
+                g1 = s_ * 17 + .55 * np.sin(t[i] * 2 + semente) + .35 * np.sin(t[i] + 2 * semente)   # dobras tortas em volta do braço
+                a = noise.noise(Vector((np.cos(t[i]) * .75 + semente * 7, np.sin(t[i]) * .75, g1)))
+                a2 = noise.noise(Vector((np.cos(t[i]) * 1.7 + 3, np.sin(t[i]) * 1.7 + semente * 5, g1 * 1.9)))
+                d[i] = .0085 * (max(0, 1 - abs(a) * 4.2) ** 1.5 - .35) + .0034 * a2
+            forca = am if am < 1 else np.clip(.35 + (s_ - ini - .07) / .07, 0, 1)
+            r = r + g + d * forca
             out.append(c + np.outer(r * np.cos(t), U) + np.outer(r * np.sin(t), V))
         v, f = fer.loft(out, tampa0=False, tampa1=True)
+        # UV em tira: volta x comprimento, em metros
+        comp = np.concatenate([[0], np.cumsum([np.linalg.norm(out[i + 1] - out[i], axis=1).mean() for i in range(len(out) - 1)])])
+        uv = []
+        for q in f:
+            j = np.array([x % n for x in q], float)
+            if len(v) - 1 in q:
+                uv.append([(.30 + .0004 * k, comp[-1] + .001 * k) for k in range(len(q))])
+                continue
+            if j.max() - j.min() > n / 2:
+                j[j < n / 2] += n
+            uv.append([(j[k] / n * .30, comp[x // n]) for k, x in enumerate(q)])
         # orientação das faces para fora
-        a, b_, c_ = v[f[n * 20][0]], v[f[n * 20][1]], v[f[n * 20][2]]
-        cen = np.mean([v[i] for i in f[n * 20]], 0)
+        a, b_, c_ = v[f[n * 40][0]], v[f[n * 40][1]], v[f[n * 40][2]]
+        cen = np.mean([v[i] for i in f[n * 40]], 0)
         eixo = self.punho + F * ((cen - self.punho) @ F)
         if np.cross(b_ - a, c_ - a) @ (cen - eixo) < 0:
             f = [x[::-1] for x in f]
-        return v, f, U, V
+            uv = [x[::-1] for x in uv]
+        return v, f, uv
 
 
 def malha(nome, v, f, suave=True):
@@ -118,11 +131,13 @@ def malha(nome, v, f, suave=True):
 
 
 def pose_lixa(m):
-    """Mão espalmada por cima do bloco de lixa, dedos levemente dobrados e polegar apoiado do lado."""
+    """Mão espalmada por cima do bloco de lixa: dedos passam da borda da frente e dobram, polegar segura o lado."""
     g = np.radians
-    m.q = {2: np.array([g(16), g(-4), g(24), g(14)]), 3: np.array([g(20), g(-2), g(26), g(14)]),
-           4: np.array([g(20), g(0), g(27), g(14)]), 5: np.array([g(16), g(4), g(26), g(14)])}
-    m.qp = np.concatenate([m.eixo[1] * .25 + m.L * (-.35 if m.lado == 'L' else .35), [g(18), g(24)]])
+    ab = {2: 2, 3: 1, 4: 1, 5: 3}
+    s = 1 if m.lado == 'L' else -1
+    fl = {2: (12, 44, 22), 3: (16, 46, 24), 4: (16, 46, 24), 5: (12, 44, 22)}
+    m.q = {k: np.array([g(fl[k][0]), g(ab[k]) * s, g(fl[k][1]), g(fl[k][2])]) for k in fl}
+    m.qp = np.concatenate([m.eixo[1] * .30 + m.L * (-.30 * s), [g(12), g(22)]])
     m.H = m.R
     c = np.mean([m.j[k][0] for k in (2, 3, 4, 5)], 0)
     m.cabo = (c, c)
@@ -137,5 +152,6 @@ def montar(dados):
     bracos = {
         'MaoCinzel': BracoPosado(dados, 'L', .0090, [0, 1, 0], [-.50, 0, .866], [0, .112, 0]),
         'MaoMartelo': BracoPosado(dados, 'R', .0152, -fer.EIXO, [.0, -.16, .987], np.array([0, fer.ALT, 0]) + fer.EIXO * .172, inclina=.22),
+        'MaoLixa': BracoPosado(dados, 'L', .01, [.914, 0, .406], [-.38, .34, .86], [.002, .0555, .006], extensao=.34, ulnar=.05, pose=pose_lixa),
     }
     return pecas, bracos
