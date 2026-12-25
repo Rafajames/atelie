@@ -18,6 +18,9 @@ VAOS = [(-2.35, -0.85), (-0.50, 1.00), (1.35, 2.75)]  # janelas na parede esquer
 ZJ0, ZJ1 = 0.02, 2.40
 
 
+TESTE = os.environ.get('TESTE')  # 'bustos' = só um close dos gessos
+
+
 def materiais():
     R = {}
     # parede: reboco de cal, com barrado mais escuro atrás da pedra
@@ -32,14 +35,14 @@ def materiais():
     n = M.ruido(vv, 2.2, 6, 0.3)
     alt = M.no('ShaderNodeMath', operation='MULTIPLY_ADD'); M.liga(n, alt.inputs[0]); alt.inputs[1].default_value = 0.10; M.liga(s.outputs['Z'], alt.inputs[2])
     faixa = M.rampa(alt.outputs[0], [(0.150, 0.0), (0.158, 1.0)])
-    cal = M.mix((0.70, 0.62, 0.50), (0.80, 0.735, 0.63), M.rampa(n, [(0.35, 0), (0.65, 1)]))
-    bar = M.mix((0.235, 0.235, 0.20), (0.33, 0.32, 0.27), M.rampa(M.ruido(vv, 3.5, 6, 0.6), [(0.35, 0), (0.7, 1)]))
+    cal = M.mix((0.56, 0.465, 0.345), (0.68, 0.585, 0.455), M.rampa(n, [(0.35, 0), (0.65, 1)]))
+    bar = M.mix((0.150, 0.165, 0.138), (0.235, 0.240, 0.198), M.rampa(M.ruido(vv, 3.5, 6, 0.6), [(0.35, 0), (0.7, 1)]))
     # filete sanguínea que separa as duas cores
     fil = M.rampa(alt.outputs[0], [(0.150, 0.0), (0.153, 1.0), (0.172, 1.0), (0.176, 0.0)])
     c = M.mix(bar, cal, faixa)
     c = M.mix(c, (0.40, 0.13, 0.075), fil)
     # desgaste
-    c = M.mix(c, (0.66, 0.60, 0.51), M.rampa(M.ruido(vv, 7.0, 8, 0.8), [(0.62, 0), (0.70, 0.55)]))
+    c = M.mix(c, (0.58, 0.51, 0.41), M.rampa(M.ruido(vv, 7.0, 8, 0.8), [(0.62, 0), (0.70, 0.45)]))
     g = M.no('ShaderNodeRGBToBW'); M.liga(t.outputs['Color'], g.inputs[0])
     c = M.mix(c, M.rampa(g.outputs[0], [(0.45, 0.72), (0.9, 1.12)]), 0.8, 'MULTIPLY')
     M.cor(c); M.p.inputs['Roughness'].default_value = 0.92
@@ -169,21 +172,73 @@ def cavalete(x, y, topo, R, r=.23):
 
 def olhos(o, nome):
     """Fecha o vazio dos olhos com globos lisos, como nos gessos antigos."""
-    import mathutils
-    d = {'busto_h': (.0435, .277), 'busto_m': (.0455, .247)}.get(nome)
-    if not d:
+    from mathutils.bvhtree import BVHTree
+    ez = {'busto_h': .277, 'busto_m': .247}.get(nome)
+    if ez is None:
         return
     me = o.data
+    arv = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices for p in me.polygons])
     for s in (-1, 1):
-        ys = [v.co.y for v in me.vertices if abs(v.co.x - s * d[0]) < .014 and abs(v.co.z - d[1]) < .012 and v.co.y < 0]
-        if not ys:
+        prof = []
+        for i in range(29):
+            for k in range(17):
+                x, z = s * (.014 + .038 * i / 28), ez - .014 + .028 * k / 16
+                h = arv.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+                if h[0]: prof.append((h[0].y, x, z))
+        ys = sorted(p[0] for p in prof); med = ys[len(ys) // 2]
+        furo = [p for p in prof if p[0] > med + .016]
+        if len(furo) < 3:
             continue
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=.0155)
+        cx = sum(p[1] for p in furo) / len(furo); cz = sum(p[2] for p in furo) / len(furo)
+        borda = min(p[0] for p in prof if abs(p[1] - cx) < .02 and p not in furo)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=.0145)
         e = bpy.context.object
         for p in e.data.polygons:
             p.use_smooth = True
         e.data.materials.append(me.materials[0])
-        e.matrix_world = o.matrix_world @ Matrix.Translation((s * d[0], min(ys) + .0165, d[1]))
+        e.matrix_world = o.matrix_world @ Matrix.Translation((cx, borda + (.0275 if nome == 'busto_h' else .0205), cz))
+
+
+def cabelo(o, nome):
+    """Cachos em relevo, para os bustos parecerem gessos clássicos."""
+    import bmesh
+    from mathutils import noise
+    olho = {'busto_h': .277, 'busto_m': .247}.get(nome)
+    if olho is None:
+        return
+    me = o.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    def faixa(z, f):
+        ys = [v.co.y for v in bm.verts if abs(v.co.z - z) < .012 and abs(v.co.x) < .03]
+        return f(ys)
+    a = Vector((0, faixa(olho + .058, min), olho + .058)); b = Vector((0, faixa(olho - .062, max), olho - .062))
+    d = (b - a).normalized(); n = Vector((0, -d.z, d.y))
+    if n.z < 0: n = -n
+    dentro = lambda p: (p - a).dot(n) + .012 * (abs(p.x) / .07) ** 2 * (1 if p.y < 0 else 0)
+    for _ in range(2 if nome == 'busto_h' else 1):
+        es = [e for e in bm.edges if all(dentro(v.co) > -.012 for v in e.verts)]
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True, smooth=.6)
+    bm.normal_update()
+    esc_ = 46 if nome == 'busto_h' else 40
+    novo = []
+    for v in bm.verts:
+        t = min(1, max(0, dentro(v.co) / .016)); t = t * t * (3 - 2 * t)
+        if t <= 0: continue
+        q = v.co * esc_
+        if nome == 'busto_m': q = Vector((q.x, q.y * .38, q.z * .55))
+        dist = noise.voronoi(q)[0]
+        cacho = max(0, 1 - dist[0] * 1.25) ** .7
+        novo.append((v, v.co + v.normal * t * (.008 + .017 * cacho + .004 * noise.noise(q * 2.3))))
+    for v, c in novo: v.co = c
+    if nome == 'busto_m':
+        # coque atrás
+        y = max(v.co.y for v in bm.verts if v.co.z > olho - .02)
+        r = bmesh.ops.create_icosphere(bm, subdivisions=4, radius=.042, matrix=Matrix.Translation((0, y + .012, olho + .012)))
+        for v in r['verts']:
+            c0 = Vector((0, y + .012, olho + .012)); e = v.co - c0
+            v.co = c0 + e * (1 + .20 * math.sin(math.atan2(e.x, e.z) * 7 + e.y * 90))
+    bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = len(p.vertices) < 6
 
 
 def busto(nome, loc, h, rot, mat, R, base=None):
@@ -193,6 +248,7 @@ def busto(nome, loc, h, rot, mat, R, base=None):
         z += base - .004
     o = gesso(nome, (x, y, z), h, rot, mat)
     olhos(o, nome)
+    cabelo(o, nome)
     return o
 
 
@@ -268,13 +324,15 @@ def objetos(R):
     for i, (x, yy, w) in enumerate(((.80, 2.62, .50), (1.12, 2.40, .46))):
         saco((x, yy, ZF), w, R['saco'], i)
     saco((.88, 2.60, ZF + .19), .46, R['saco'], 5)
-    caixa('prancha', (-.62, YB - .16, ZF), (-.40, YB - .12, .52), R['madeira'], .004, rot=(-.07, 0, 0))
-    caixa('prancha', (-.36, YB - .13, ZF), (-.20, YB - .09, .30), R['madeira2'], .004, rot=(-.05, 0, 0))
+    caixa('prancha', (-.98, YB - .16, ZF), (-.78, YB - .12, .46), R['madeira2'], .004, rot=(-.07, 0, 0))
+    caixa('prancha', (-.74, YB - .13, ZF), (-.60, YB - .09, .24), R['viga'], .004, rot=(-.05, 0, 0))
     # cavaletes de modelagem: esquerda (contraluz) e direita (sob a luminária)
     cavalete(-1.42, 1.62, .10, R)
     busto('busto_m', (-1.42, 1.62, .10), .52, .85, g, R, .12)
     cavalete(1.72, 1.50, .02, R)
-    busto('busto_h', (1.72, 1.50, .02), .50, -.55, g, R, .12)
+    # obra em andamento: a cabeça saindo do bloco ainda bruto
+    pedra_bruta('obra', (1.72, 1.54, .02), (.40, .34, .27), R['marmore'], 31, -.45, rugos=.045)
+    busto('busto_m', (1.72, 1.50, .075), .50, -.55, R['marmore'], R, None)
     # janela: plantas e potes na soleira
     modelo('plant.table', (XL + .0, 1.62, ZJ0), 0, 1.0)
     modelo('plant.floor-02', (XL + .02, .60, ZJ0), .6, .36)
@@ -469,7 +527,16 @@ def render(saida, modo='pano', amostras=64, escala=1.0):
     t = time.time(); bpy.ops.render.render(write_still=True); print('RENDER', modo, round(time.time() - t, 1), 's', flush=True)
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and TESTE:
+    C.ASSETS = sys.argv[1]; C.limpar(); C.carregar_gessos(sys.argv[1] + '/casts/anat.blend'); g = mat_gesso('gesso')
+    for i, (n, r_) in enumerate((('busto_m', .85), ('busto_h', -.55), ('busto_m', -.3), ('busto_h', .4))):
+        busto(n, (i * .5 - .75, 0, 0), .5, r_, g, {}, .12)
+    l = bpy.data.lights.new('s', 'SUN'); l.energy = 3.4; b = bpy.data.objects.new('s', l); b.rotation_euler = (.9, 0, -.8); bpy.context.scene.collection.objects.link(b)
+    w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.3, .3, .32, 1)
+    k = bpy.data.cameras.new('c'); k.type = 'ORTHO'; k.ortho_scale = 2.1; q = bpy.data.objects.new('c', k); q.location = (0, -5, .33); q.rotation_euler = (math.pi / 2, 0, 0); bpy.context.scene.collection.objects.link(q)
+    e = bpy.context.scene; e.camera = q; e.render.engine = 'CYCLES'; e.cycles.samples = 12; e.cycles.use_denoising = True; e.render.resolution_x, e.render.resolution_y = 1000, 340
+    e.render.filepath = sys.argv[2]; bpy.ops.render.render(write_still=True)
+elif __name__ == '__main__':
     a = sys.argv[1:]
     modo = a[2] if len(a) > 2 else 'pano'
     t = time.time(); montar(a[0], volume=modo != 'hdr'); print('MONTAGEM', round(time.time() - t, 1), 's', flush=True)
