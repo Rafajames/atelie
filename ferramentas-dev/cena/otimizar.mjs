@@ -20,7 +20,7 @@ for (const t of doc.getRoot().listTextures()) {
 }
 const { EXTTextureWebP } = await imp('@gltf-transform/extensions');
 doc.createExtension(EXTTextureWebP).setRequired(true);
-await doc.transform(dedup(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12 }), prune());
+await doc.transform(dedup(), weld(), quantize({ pattern: /^(NORMAL|TEXCOORD)/, quantizeNormal: 8, quantizeTexcoord: 12 }), prune());
 await io.write(sai, doc);
 for (const t of doc.getRoot().listTextures()) console.log(t.getName(), t.getSize(), (t.getImage().byteLength / 1024) | 0, 'KB');
 for (const n of doc.getRoot().listNodes()) console.log('nó', n.getName(), n.getTranslation(), n.getScale(), n.getMesh() && n.getMesh().listPrimitives().map((p) => p.getAttribute('POSITION').getCount()));

@@ -64,10 +64,10 @@ def main():
     b = np.minimum(x, 9.0)
     q = b[::4, ::4] if w >= 1000 else b
     esc = w / q.shape[1]
-    halo = sum(p * np.stack([gaussian_filter(q[..., c], s * k / esc) for c in range(3)], -1) for s, p in ((10, .05), (40, .045), (130, .05)))
+    halo = sum(p * np.stack([gaussian_filter(q[..., c], s * k / esc) for c in range(3)], -1) for s, p in ((10, .05), (40, .035), (130, .035)))
     if q is not b:
         halo = np.stack([zoom(halo[..., c], (h / q.shape[0], w / q.shape[1]), order=1) for c in range(3)], -1)
-    x = x * .90 + halo
+    x = x * .92 + halo
     # poeira só aparece onde o ar está iluminado
     luz = gaussian_filter((x @ np.array([.2126, .7152, .0722])), 26 * k)
     x += (poeira(h, w) * np.clip(luz * .9, .02, .55))[..., None] * np.array([1.0, .90, .74]) * .42
