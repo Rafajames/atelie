@@ -48,7 +48,7 @@ def mix(a, b, t):
 
 
 # ---------- rasterização ----------------------------------------------------
-def rasterizar(uv, res):
+def rasterizar(uv, res, folga=True):
     """uv: (T,3,2). Devolve índice de triângulo (-1 = vazio) e baricêntricas por texel.
     Texels a menos de 1 px da borda também entram, para lascas finas não pegarem a cor do vizinho."""
     tid = np.full((res, res), -1, np.int32)
@@ -76,6 +76,8 @@ def rasterizar(uv, res):
         if m.any():
             tid[y0:y1 + 1, x0:x1 + 1][m] = t
             bar[y0:y1 + 1, x0:x1 + 1][m] = W[m]
+        if not folga:
+            continue
         k = 1.0 / abs(d)
         f = (w0 >= -k * np.hypot(*(c - b))) & (w1 >= -k * np.hypot(*(c - a))) & (w2 >= -k * np.hypot(*(b - a)))
         sub = tid2[y0:y1 + 1, x0:x1 + 1]
@@ -232,7 +234,7 @@ def pele(rep, mao, unha, ao, sem):
     cor *= np.stack([a ** .42, a ** .72, a ** .80], 1)
     # pó de pedra: véu fino, mais forte nos nós e nas pontas dos dedos, sem virar mancha
     veu = suave(-.35, .75, fbm(rep * 60 + 5 + sem, 4)) * (.75 + .5 * suave(-.2, .6, fbm(rep * 700 + sem, 2)))
-    po = veu * (.10 + .30 * np.clip(verm, 0, 1) + .10 * perto) * (1 - .6 * suave(.4, .7, u)) * suave(-.10, .02, l)
+    po = veu * (.12 + .40 * np.clip(verm, 0, 1) + .12 * perto) * (1 - .6 * suave(.4, .7, u)) * suave(-.10, .02, l)
     po = np.clip(po + .22 * np.clip(ruga, 0, 1) * veu, 0, .42)
     cor = mix(cor, srgb(.840, .800, .745), po)
     rug = np.clip(rug + .30 * po - .06 * n2, .3, .95)

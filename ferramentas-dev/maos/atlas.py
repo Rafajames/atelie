@@ -179,7 +179,8 @@ def assar_ao(pecas, res, amostras, diz):
     a = np.empty(res * res * 4, np.float32)
     img.pixels.foreach_get(a)
     diz('oclusão assada')
-    return a.reshape(res, res, 4)[..., 0]
+    a = a.reshape(res, res, 4)
+    return a[..., 0], a[..., 3] > .5
 
 
 def metade(a, normal=False):
@@ -204,7 +205,7 @@ def salvar(nome, arr, tmp, dados=False):
 
 def pintar(pecas, bracos, dados, res, tmp, diz):
     from PIL import Image
-    from scipy.ndimage import gaussian_filter, zoom
+    from scipy.ndimage import gaussian_filter, map_coordinates
     abrir_uv(pecas)
     diz('uv pronta')
     lista, tris = [], []
@@ -221,13 +222,17 @@ def pintar(pecas, bracos, dados, res, tmp, diz):
     cheio = tid >= 0
     diz('rasterizou', len(uv), 'triângulos, ocupação %.2f' % cheio.mean())
     ares = res // 2
-    ao = assar_ao(pecas, ares, 48, diz)
-    # tira granulado sem vazar para fora das ilhas
-    ch = zoom(cheio.astype(np.float32), ares / res, order=1) > .5 if ares != res else cheio
+    ao, escrito = assar_ao(pecas, ares, 48, diz)
+    # só vale o texel que o Blender pintou de verdade; o resto (borda das ilhas) vem do vizinho mais próximo
+    dentro = pt.rasterizar(uv, ares, folga=False)[0]
+    ch = (dentro >= 0) & escrito & (ao > 0)
+    # tira o granulado sem vazar para fora das ilhas
     pes = gaussian_filter(ch.astype(np.float32), 1.0)
     ao = np.where(ch, gaussian_filter(ao * ch, 1.0) / np.maximum(pes, 1e-4), 1)
     ao = pt.dilatar(ao, ch)
-    ao = zoom(ao, res / ares, order=1)
+    if res != ares:
+        c = (np.arange(res) + .5) * ares / res - .5
+        ao = map_coordinates(ao, np.meshgrid(c, c, indexing='ij'), order=1, mode='nearest')
     P = np.zeros((res, res, 3), np.float32)
     N = np.zeros((res, res, 3), np.float32)
     N[..., 2] = 1
