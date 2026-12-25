@@ -31,11 +31,11 @@ export default function Resultado({ r, nivel, aoRenomear, aoNova, aoInicio }) {
         <div><dt>Golpes certos</dt><dd>{Math.round(r.m.precise)}%</dd></div>
         <div><dt>Lascas</dt><dd>{r.m.chips}</dd></div>
       </dl>
-      {r.xp > 0 && <p className="xp">+{r.xp} de experiência</p>}
-      <Novidades nivel={nivel} novas={r.novas} />
+      {r.xp > 0 && <p className="xp">+{r.xp} de experiência{r.novas?.length ? `. Você chegou ao nível ${nivel}!` : ''}</p>}
       <Botao tipo="forte" className="largo" onClick={mandar} disabled={!r.foto}><Share2 /> Compartilhar foto</Botao>
       <div className="dupla"><Botao onClick={aoNova}><Hammer /> {r.licaoId ? 'Lições' : 'Nova obra'}</Botao><Botao onClick={aoInicio}><Home /> Início</Botao></div>
       <p className="recado" role="status">{recado || 'Guardada na sua galeria.'}</p>
+      <Novidades nivel={nivel} novas={r.novas} />
     </div>
   </section>;
 }
