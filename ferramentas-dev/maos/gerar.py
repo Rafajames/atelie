@@ -70,7 +70,7 @@ def objetos():
         uv = m.data.uv_layers.new(name='mh')
         uv.data.foreach_set('uv', np.array([c for u in uvm for c in u], np.float32).ravel())
         d = m.modifiers.new('d', 'DECIMATE')
-        d.ratio = 2300 / (len(m.data.polygons) * 2)
+        d.ratio = 2800 / (len(m.data.polygons) * 2)
         aplicar_mods(m)
         m.data.polygons.foreach_set('use_smooth', [True] * len(m.data.polygons))
         for x in (o, m):
