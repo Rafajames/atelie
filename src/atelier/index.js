@@ -174,7 +174,10 @@ class Atelier {
   }
   vitrine(liga) {
     this.emVitrine = liga; this._parar(); this.maos.esconder(liga); this.cena.vitrine(liga);
-    if (liga) { this.part.limpar(); this.recentrar(); this.camAlvo.incl = 0.10; this.camAlvo.dist = this.distBase * 0.98; this.autoV = false; this.moldeAlvo = 0; } else this.recentrar();
+    if (liga) {
+      if (!this.livre) { this.ang = -0.5; this.angVel = 0; this.angAlvo = null; } // a obra aparece de frente e só depois começa a girar
+      this.part.limpar(); this.recentrar(); this.camAlvo.incl = 0.10; this.camAlvo.dist = this.distBase * 0.98; this.autoV = false; this.moldeAlvo = 0;
+    } else this.recentrar();
   }
   async foto({ largura = 1080, altura = 1350, tipo = 'image/jpeg', q = 0.92 } = {}) {
     const r = this.renderer, tam = r.getSize(new THREE.Vector2()), pr = r.getPixelRatio();

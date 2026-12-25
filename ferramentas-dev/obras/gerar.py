@@ -12,6 +12,7 @@ import numpy as np
 
 import grade as g
 import modelos
+from fechar import fechar
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.normpath(os.path.join(AQUI, '..', '..', 'public', 'obras'))
@@ -51,6 +52,8 @@ def gerar(id, stl_dir, trab):
     d = np.maximum(d, -g.eixos(nx, ny, nz, h)[1][None, :, None])
     d, _ = g.limpar(d, h, 0)
     d = g.redistancia(d, h)
+    if 'fechar' in r:
+        d = fechar(d / h, *r['fechar']) * h  # braco e corpo quase encostados viram sulco raso
     # a limpeza tira graos soltos, mas nunca pode levar um braco junto
     perdido = int(((g.reduzir(d2) < -1.2 * h) & (d > 0)).sum())
     if perdido > 20:
