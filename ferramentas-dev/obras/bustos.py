@@ -238,8 +238,12 @@ def nefertiti(x, y, z, h):
     corpo = g.realcar(C.d * C.esc, h / 2, 0.8, 4.5) / C.esc
     d = corpo
     # sobrancelhas e contorno dos olhos em leve relevo
-    sob = np.sqrt((E - 0.235 + 0.55 * (AU - 0.30) ** 2) ** 2 + np.maximum(np.abs(AU - 0.32) - 0.20, 0) ** 2) - 0.026
-    d = np.minimum(d, np.maximum(sob, corpo - 0.030))
+    sob = np.sqrt((E - 0.235 + 0.55 * (AU - 0.30) ** 2) ** 2 + np.maximum(np.abs(AU - 0.32) - 0.20, 0) ** 2) - 0.027
+    d = np.minimum(d, np.maximum(sob, corpo - 0.036))
+    # contorno alongado dos olhos, como a pintura do original
+    lin = np.sqrt(((AU - 0.30) / 0.235) ** 2 + ((E - 0.005 + 0.10 * (AU - 0.30)) / 0.115) ** 2)
+    risco = np.maximum(np.abs(lin - 1.0) * 0.12 - 0.020, np.abs(corpo) - 0.05)
+    d = np.maximum(d, -np.maximum(risco, 0.02 - W))
     # coroa: tronco de cone inclinado para tras, topo plano
     eixo, plano = np.array([0.866, -0.500]), np.array([0.500, 0.866])
     base, alto = np.array([0.115, -0.760]), 1.72
@@ -250,9 +254,9 @@ def nefertiti(x, y, z, h):
     ru = 0.815 + 0.02 * t + 0.27 * t ** 1.6
     rv = 1.040 + 0.03 * t + 0.20 * t ** 1.5
     lado = (np.hypot(U / ru, v / rv) - 1) * ru
-    faixa = lambda a, b, k: k * degrau(a - 0.012, a + 0.006, s) * degrau(b + 0.012, b - 0.006, s)
+    faixa = lambda a, b, k: k * degrau(a - 0.022, a + 0.014, s) * degrau(b + 0.022, b - 0.014, s)
     ang = np.arctan2(U, v)
-    fit = faixa(0.40, 0.55, 0.050) - faixa(0.425, 0.525, 0.030) * degrau(-0.2, 0.5, np.cos(ang * 26))
+    fit = faixa(0.40, 0.55, 0.050) - faixa(0.425, 0.525, 0.030) * degrau(-0.2, 0.5, np.cos(ang * 18))
     lado = lado - faixa(-0.02, 0.085, 0.050) - fit
     coroa = np.maximum(lado, np.maximum(-s * alto, (s - 1) * alto))
     d = g.smin(d, coroa, 0.012)
@@ -264,9 +268,9 @@ def nefertiti(x, y, z, h):
     r = np.hypot(U, (W + 0.80) * 1.05)
     desce = -E - 1.55
     colar = degrau(0.05, 0.13, desce) * degrau(1.75, 1.60, r)
-    aneis = np.abs(np.sin((r + desce * 0.55) * 13.5))
-    gotas = 0.5 + 0.5 * np.cos(np.arctan2(U, W + 0.80) * 34)
-    d = np.minimum(d, corpo - colar * (0.030 + 0.055 * degrau(0.15, 0.6, aneis) * (0.72 + 0.28 * gotas)))
+    aneis = np.abs(np.sin((r + desce * 0.55) * 9.0))
+    gotas = 0.5 + 0.5 * np.cos(np.arctan2(U, W + 0.80) * 22)
+    d = np.minimum(d, corpo - colar * (0.025 + 0.085 * degrau(0.20, 0.75, aneis) * (0.70 + 0.30 * gotas)))
     d = d * C.esc
     # corte reto dos ombros, como no original
     corte = g.caixa(X, Y, Z, (0, 0.24, C.olho[2] - 0.092), (0.148, 0.30, 0.108), 0.022)

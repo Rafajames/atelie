@@ -46,7 +46,7 @@ def gerar(id, stl_dir, trab):
     # nada abaixo da bancada nem encostado na face do bloco
     x, y, z = g.eixos(nx, ny, nz, h, 2)
     d2 = np.maximum(d2, -y[None, :, None])
-    d = g.reduzir(d2)
+    d = g.realcar(g.reduzir(d2), h, r.get('nitidez', 0.3), 1.6)  # devolve a nitidez perdida na reducao
     d, rel = g.limpar(d, h, r.get('parede', 3.0))
     d = np.maximum(d, -g.eixos(nx, ny, nz, h)[1][None, :, None])
     d, _ = g.limpar(d, h, 0)

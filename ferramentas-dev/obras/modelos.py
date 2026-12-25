@@ -208,15 +208,15 @@ def _onca(X, Y, Z):
     pts = []
     for _ in range(4000):
         c = np.array([rng.uniform(-0.20, 0.125), rng.uniform(0.085, 0.245), 0.0])
-        if all(np.hypot(*(c - q)[:2]) > 0.037 for q in pts):
+        if all(np.hypot(*(c - q)[:2]) > 0.044 for q in pts):
             pts.append(c)
     sul = np.full(np.broadcast(X, Y, Z).shape, 1.0)
     for c in pts:
         rr = np.hypot(X - c[0], Y - c[1])
-        sul = np.minimum(sul, np.abs(rr - 0.0112) - 0.0036)
+        sul = np.minimum(sul, np.abs(rr - 0.0130) - 0.0043)
     pele = np.clip((AZ - 0.022) / 0.02, 0, 1)
     livre = np.clip(np.minimum(perna, tras) / 0.008, 0, 1) * np.clip((0.235 - Y) / 0.02, 0, 1)
-    d = d + 0.0062 * np.clip(-sul / 0.0030, 0, 1) * pele * livre
+    d = d + 0.0062 * np.clip(-sul / 0.0034, 0, 1) * pele * livre
     # cabeca, no sistema dela: +w para frente
     u, w = _girar_y(X, Z, 0.132, 0.040, -38)
     U, H = np.abs(u), Y - 0.300
@@ -229,13 +229,13 @@ def _onca(X, Y, Z):
     ore = elipsoide(U, H, w, (0.047, 0.060, -0.004), (0.022, 0.024, 0.0115), giro_z=-24)
     ore = np.maximum(ore, -elipsoide(U, H, w, (0.047, 0.061, 0.010), (0.013, 0.015, 0.0095), giro_z=-24))
     c = smin(c, ore, 0.010)
-    orb = elipsoide(U, H, w, (0.029, 0.012, 0.064), (0.0165, 0.0105, 0.012), giro_z=14)
+    orb = elipsoide(U, H, w, (0.029, 0.012, 0.064), (0.0190, 0.0130, 0.0150), giro_z=14)
     c = np.maximum(c, -orb)
-    c = smin(c, elipsoide(U, H, w, (0.028, 0.011, 0.053), (0.0115, 0.0085, 0.0105)), 0.002)
+    c = smin(c, elipsoide(U, H, w, (0.028, 0.011, 0.052), (0.0112, 0.0082, 0.0105)), 0.002)
     nariz = elipsoide(u, H, w, (0, 0.004, 0.096), (0.0145, 0.0095, 0.0085))
     c = smin(c, nariz, 0.004)
-    corte = np.maximum(np.abs(u) - 0.0028, np.maximum(H + 0.004, -0.030 - H))
-    boca = np.abs(H + 0.031 - 0.20 * U) - 0.0034
+    corte = np.maximum(np.abs(u) - 0.0042, np.maximum(H + 0.004, -0.030 - H))
+    boca = np.abs(H + 0.031 - 0.20 * U) - 0.0050
     c = np.maximum(c, -np.maximum(np.maximum(boca, U - 0.038), 0.050 - w))
     c = np.maximum(c, -np.maximum(corte, 0.092 - w))
     for hx, hy in ((0.014, 0.046), (0.034, 0.045), (0.0, 0.058)):
@@ -243,7 +243,7 @@ def _onca(X, Y, Z):
     d = smin(d, c, 0.012)
     # dedos
     for dz in (-0.0095, 0.0095):
-        ded = capsula(X, Y, AZ, (0.216, 0.074, 0.056 + dz), (0.246, 0.056, 0.056 + dz * 1.2), 0.0036)
+        ded = capsula(X, Y, AZ, (0.214, 0.078, 0.056 + dz), (0.246, 0.056, 0.056 + dz * 1.2), 0.0046)
         d = np.maximum(d, -ded)
     d = np.minimum(d, caixa(X, Y, Z, (0, 0.022, 0.012), (0.244, 0.022, 0.128), 0.006))
     return np.maximum(d, -Y)
