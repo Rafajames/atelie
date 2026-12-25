@@ -32,6 +32,9 @@ def montar(id, stl_dir):
         with mp.get_context('fork').Pool(r.get('processos', 4)) as p:
             partes = p.starmap(fatia, [(r['modelo'], x, y, zz) for zz in fatias])
         return np.concatenate(partes, 2), r
+    if 'busto' in r:
+        import bustos
+        return getattr(bustos, r['busto'])(x, y, z, h), r
     import escaneados
     return escaneados.montar(id, r, stl_dir, x, y, z), r
 
@@ -46,6 +49,7 @@ def gerar(id, stl_dir, trab):
     d = g.reduzir(d2)
     d, rel = g.limpar(d, h, r.get('parede', 3.0))
     d = np.maximum(d, -g.eixos(nx, ny, nz, h)[1][None, :, None])
+    d, _ = g.limpar(d, h, 0)
     d = g.redistancia(d, h)
     os.makedirs(SAIDA, exist_ok=True)
     os.makedirs(trab, exist_ok=True)

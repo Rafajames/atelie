@@ -25,6 +25,12 @@ export const obras = [
     arquivo: 'obras/onca.bin', nx: 118, ny: 92, nz: 72, h: 0.0045, dificuldade: 2,
     miniatura: 'obras/onca.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
   },
+  {
+    id: 'davi', nome: 'Busto de Davi', autor: 'Ateliê, inspirado em Michelangelo', epoca: 'original de 1501 a 1504',
+    texto: 'Um estudo da cabeça do Davi, com o olhar virado para o lado e os cachos enrolados um a um. Feche bem os volumes do rosto antes de abrir os olhos e a boca: depois de tirada, a pedra não volta.',
+    arquivo: 'obras/davi.bin', nx: 86, ny: 128, nz: 90, h: 0.0045, dificuldade: 5,
+    miniatura: 'obras/davi.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
 ];
 
 export const obraPorId = (id) => obras.find((o) => o.id === id);
