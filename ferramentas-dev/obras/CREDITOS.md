@@ -6,6 +6,7 @@ Só entra material CC0, domínio público, MIT ou CC BY. As grades em `public/ob
 | --- | --- | --- | --- |
 | Vaso de jardim | `modelos.py` (feito para o Ateliê) | Projeto Ateliê | Original do projeto |
 | Muiraquitã | `modelos.py` (feito para o Ateliê) | Projeto Ateliê | Original do projeto |
+| Onça-pintada | `modelos.py` (feito para o Ateliê) | Projeto Ateliê | Original do projeto |
 
 ## Como gerar de novo
 

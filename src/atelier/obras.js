@@ -19,6 +19,12 @@ export const obras = [
     arquivo: 'obras/muiraquita.bin', nx: 88, ny: 122, nz: 76, h: 0.0045, dificuldade: 1,
     miniatura: 'obras/muiraquita.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
   },
+  {
+    id: 'onca', nome: 'Onça-pintada', autor: 'Ateliê', epoca: 'fauna da Amazônia',
+    texto: 'O maior felino das Américas, deitado em repouso, de cabeça virada para você. Tire o bloco em volta das patas com calma e deixe as rosetas do pelo para o cinzel fino.',
+    arquivo: 'obras/onca.bin', nx: 118, ny: 92, nz: 72, h: 0.0045, dificuldade: 2,
+    miniatura: 'obras/onca.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
+  },
 ];
 
 export const obraPorId = (id) => obras.find((o) => o.id === id);

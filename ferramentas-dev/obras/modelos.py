@@ -167,3 +167,77 @@ def muiraquita(X, Y, Z):
     base = smin(base, cilindro(X / 1.18, Y, Z, 0.0, 0.040, 0.128, 0.010, cz=0.022), 0.012)
     d = smin(d, base, 0.006)
     return np.maximum(d, -Y)
+
+
+def _girar_y(X, Z, cx, cz, graus):
+    a = np.radians(graus)
+    x, z = X - cx, Z - cz
+    return x * np.cos(a) - z * np.sin(a), x * np.sin(a) + z * np.cos(a)
+
+
+def onca(X, Y, Z):
+    """Onca-pintada deitada, cabeca virada para quem olha, rosetas em sulco no pelo."""
+    AZ = np.abs(Z)
+    # tronco
+    d = elipsoide(X, Y, Z, (-0.045, 0.138, 0), (0.160, 0.076, 0.070))
+    d = smin(d, elipsoide(X, Y, Z, (0.075, 0.158, 0), (0.090, 0.092, 0.074)), 0.05)
+    d = smin(d, elipsoide(X, Y, AZ, (-0.135, 0.128, 0.040), (0.080, 0.086, 0.050), giro_z=-12), 0.018)
+    ombro = elipsoide(X, Y, AZ, (0.082, 0.140, 0.050), (0.052, 0.078, 0.036), giro_z=14)
+    d = smin(d, ombro, 0.014)
+    # pescoco
+    d = smin(d, capsula(X, Y, Z, (0.085, 0.190, 0.004), (0.118, 0.262, 0.026), 0.070, 0.056), 0.035)
+    # patas da frente
+    perna = smin(capsula(X, Y, AZ, (0.080, 0.082, 0.056), (0.182, 0.066, 0.056), 0.030, 0.025),
+                 elipsoide(X, Y, AZ, (0.204, 0.062, 0.056), (0.036, 0.024, 0.029)), 0.012)
+    d = smin(d, perna, 0.008)
+    # patas de tras
+    tras = smin(capsula(X, Y, AZ, (-0.150, 0.068, 0.074), (-0.066, 0.060, 0.082), 0.026, 0.021),
+                elipsoide(X, Y, AZ, (-0.046, 0.058, 0.083), (0.032, 0.020, 0.025)), 0.012)
+    d = smin(d, tras, 0.008)
+    # cauda enrolada na frente
+    cauda = curva([(-0.196, 0.110, -0.010), (-0.222, 0.074, 0.030), (-0.205, 0.060, 0.082), (-0.150, 0.056, 0.112), (-0.085, 0.056, 0.118), (-0.040, 0.058, 0.114)], 6)
+    d = smin(d, fio(X, Y, Z, cauda, 0.0170), 0.008)
+    # rosetas: aneis em sulco espalhados pelo corpo
+    rng = np.random.default_rng(7)
+    pts = []
+    for _ in range(4000):
+        c = np.array([rng.uniform(-0.20, 0.125), rng.uniform(0.085, 0.245), 0.0])
+        if all(np.hypot(*(c - q)[:2]) > 0.037 for q in pts):
+            pts.append(c)
+    sul = np.full(np.broadcast(X, Y, Z).shape, 1.0)
+    for c in pts:
+        rr = np.hypot(X - c[0], Y - c[1])
+        sul = np.minimum(sul, np.abs(rr - 0.0112) - 0.0036)
+    pele = np.clip((AZ - 0.022) / 0.02, 0, 1)
+    livre = np.clip(np.minimum(perna, tras) / 0.008, 0, 1) * np.clip((0.235 - Y) / 0.02, 0, 1)
+    d = d + 0.0062 * np.clip(-sul / 0.0030, 0, 1) * pele * livre
+    # cabeca, no sistema dela: +w para frente
+    u, w = _girar_y(X, Z, 0.132, 0.040, -38)
+    U, H = np.abs(u), Y - 0.300
+    c = elipsoide(u, H, w, (0, 0.006, 0), (0.063, 0.057, 0.064))
+    c = smin(c, elipsoide(U, H, w, (0.036, -0.014, 0.026), (0.030, 0.030, 0.034)), 0.020)
+    foc = smin(elipsoide(U, H, w, (0.017, -0.018, 0.074), (0.024, 0.021, 0.026)), elipsoide(u, H, w, (0, 0.000, 0.060), (0.021, 0.024, 0.040)), 0.012)
+    foc = smin(foc, elipsoide(u, H, w, (0, -0.040, 0.066), (0.021, 0.014, 0.022)), 0.008)
+    c = smin(c, foc, 0.016)
+    c = smin(c, elipsoide(U, H, w, (0.026, 0.028, 0.048), (0.021, 0.009, 0.014), giro_z=16), 0.010)
+    ore = elipsoide(U, H, w, (0.047, 0.060, -0.004), (0.022, 0.024, 0.0115), giro_z=-24)
+    ore = np.maximum(ore, -elipsoide(U, H, w, (0.047, 0.061, 0.010), (0.013, 0.015, 0.0095), giro_z=-24))
+    c = smin(c, ore, 0.010)
+    orb = elipsoide(U, H, w, (0.029, 0.012, 0.064), (0.0165, 0.0105, 0.012), giro_z=14)
+    c = np.maximum(c, -orb)
+    c = smin(c, elipsoide(U, H, w, (0.028, 0.011, 0.053), (0.0115, 0.0085, 0.0105)), 0.002)
+    nariz = elipsoide(u, H, w, (0, 0.004, 0.096), (0.0145, 0.0095, 0.0085))
+    c = smin(c, nariz, 0.004)
+    corte = np.maximum(np.abs(u) - 0.0028, np.maximum(H + 0.004, -0.030 - H))
+    boca = np.abs(H + 0.031 - 0.20 * U) - 0.0034
+    c = np.maximum(c, -np.maximum(np.maximum(boca, U - 0.038), 0.050 - w))
+    c = np.maximum(c, -np.maximum(corte, 0.092 - w))
+    for hx, hy in ((0.014, 0.046), (0.034, 0.045), (0.0, 0.058)):
+        c = np.maximum(c, -np.maximum(np.sqrt((U - hx) ** 2 + (H - hy) ** 2) - 0.0055, -w) - 0.0) if hx else c
+    d = smin(d, c, 0.012)
+    # dedos
+    for dz in (-0.0095, 0.0095):
+        ded = capsula(X, Y, AZ, (0.216, 0.074, 0.056 + dz), (0.246, 0.056, 0.056 + dz * 1.2), 0.0036)
+        d = np.maximum(d, -ded)
+    d = np.minimum(d, caixa(X, Y, Z, (0, 0.022, 0.012), (0.244, 0.022, 0.128), 0.006))
+    return np.maximum(d, -Y)
