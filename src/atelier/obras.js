@@ -25,6 +25,24 @@ export const obras = [
     arquivo: 'obras/onca.bin', nx: 118, ny: 92, nz: 72, h: 0.0045, dificuldade: 2,
     miniatura: 'obras/onca.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
   },
+  {
+    id: 'davi', nome: 'Busto de Davi', autor: 'Ateliê, inspirado em Michelangelo', epoca: 'original de 1501 a 1504',
+    texto: 'Um estudo da cabeça do Davi, com o olhar virado para o lado e os cachos enrolados um a um. Feche bem os volumes do rosto antes de abrir os olhos e a boca: depois de tirada, a pedra não volta.',
+    arquivo: 'obras/davi.bin', nx: 86, ny: 128, nz: 90, h: 0.0045, dificuldade: 5,
+    miniatura: 'obras/davi.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
+  {
+    id: 'nefertiti', nome: 'Nefertiti', autor: 'Ateliê, inspirado no busto de Tutmés', epoca: 'original de cerca de 1345 a.C.',
+    texto: 'A rainha do Egito com a coroa alta, o pescoço longo e o colar de contas. A coroa se resolve cedo, com planos limpos. O pescoço fino pede golpes leves.',
+    arquivo: 'obras/nefertiti.bin', nx: 78, ny: 128, nz: 100, h: 0.0045, dificuldade: 4,
+    miniatura: 'obras/nefertiti.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
+  {
+    id: 'venus', nome: 'Busto de Vênus', autor: 'Ateliê, inspirado na Vênus de Milo', epoca: 'original de cerca de 125 a.C.',
+    texto: 'Cabelo repartido em ondas, preso num coque baixo, e um manto que cruza o peito. Comece pelo contorno dos ombros e deixe os sulcos do cabelo para a gradina e o cinzel.',
+    arquivo: 'obras/venus.bin', nx: 92, ny: 128, nz: 98, h: 0.0045, dificuldade: 4,
+    miniatura: 'obras/venus.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
 ];
 
 export const obraPorId = (id) => obras.find((o) => o.id === id);
