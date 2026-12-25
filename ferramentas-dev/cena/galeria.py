@@ -112,7 +112,7 @@ def montar(assets):
     for x, y, n, h, r in ((-2.55, 2.55, 'torso_h', .78, .7), (2.55, 2.35, 'busto_m', .58, -.8)):
         caixa('ped', (x - .23, y - .23, ZF), (x + .23, y + .23, .02), esc, .01); caixa('ped', (x - .27, y - .27, ZF), (x + .27, y + .27, ZF + .10), esc, .012); caixa('ped', (x - .26, y - .26, .02), (x + .26, y + .26, .06), esc, .010)
         A.busto(n, (x, y, .06), h, r, gess, {}, .14 if n != 'torso_h' else None)
-        foco((x * .72, y - 1.5, ZC - .1), (x, y, .40), 3400, 24, cone=.10)
+        foco((x * .72, y - 1.5, ZC - .1), (x, y, .40), 1350, 26, cone=.07)
     # cordão de museu
     P = [(-1.55, 3.6), (-.52, 3.75), (.52, 3.75), (1.55, 3.6)]
     for x, y in P:
@@ -124,13 +124,13 @@ def montar(assets):
             if ant is not None: cilindro('corda', ant, p, .017, .017, corda, 10)
             ant = p
     # luzes
-    for x in NICHOS: foco((x * .8, YB - 2.1, ZC - .1), (x, YB + .2, .25), 4200, 24, cone=.11)
-    foco((0, YB - 2.6, ZC - .1), (0, YB, .75), 6600, 58, raio=.25, cone=0)
+    for x in NICHOS: foco((x * .8, YB - 2.1, ZC - .1), (x, YB + .2, .25), 1700, 26, cone=.08)
+    foco((0, YB - 2.3, ZC - .1), (0, YB, .55), 6200, 88, raio=.35, cone=0).data.spot_blend = 1.0
     foco((-1.0, .6, ZC - .1), (0, 1.8, ZF), 1700, 70, (1.0, .74, .50), .2)
     for x in (-2.2, -.75, .75, 2.2):  # trilho de luz no teto
         cilindro('spot', (x, YB - 2.2, ZC - .02), (x, YB - 2.1, ZC - .20), .05, .065, esc, 16)
         cilindro('lente', (x, YB - 2.099, ZC - .2005), (x, YB - 2.095, ZC - .208), .052, .052, mat_emissao('l%d' % int(x * 10), (1, .82, .6), 300), 16)
-    l = bpy.data.lights.new('ar', 'AREA'); l.size = 5; l.energy = 190; l.color = (.62, .70, 1.0)
+    l = bpy.data.lights.new('ar', 'AREA'); l.size = 5; l.energy = 260; l.color = (.62, .70, 1.0)
     o = bpy.data.objects.new('ar', l); o.location = (0, -1.5, ZC - .15); bpy.context.scene.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = False
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w
 

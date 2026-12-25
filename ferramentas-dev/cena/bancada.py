@@ -109,7 +109,7 @@ def simples(nome, cor, rug=.6, metal=0.0, var=.5, esc=30.0, quinas=0.0, alvo=Non
 
 def tampo_prato():
     """Tampo do prato: tábuas coladas, marcas de graus queimadas e um traço de sanguínea na frente."""
-    m = madeira('prato', (.40, .255, .135), (.185, .10, .046), 'X', po=.42, uso=.55, quinas=0)
+    m = madeira('prato', (.315, .180, .092), (.135, .066, .030), 'X', po=.36, uso=.5, quinas=0)
     M = MATS['prato']; c, rug, met = M.saida
     n = M.no('ShaderNodeNewGeometry'); s = M.no('ShaderNodeSeparateXYZ'); M.liga(n.outputs['Position'], s.inputs[0])
     at = M.no('ShaderNodeMath', operation='ARCTAN2'); M.liga(s.outputs[0], at.inputs[0]); M.liga(s.outputs[1], at.inputs[1])
@@ -380,7 +380,13 @@ def main():
         for f in o.data.polygons: f.material_index = 0
         del o['mat_final']
         for a in [a.name for a in o.data.attributes if a.name == 'tabua']: o.data.attributes.remove(o.data.attributes[a])
-    bpy.ops.object.select_all(action='DESELECT'); b.select_set(True); p.select_set(True)
+    # pedestal de museu para a vitrine: fica no arquivo, e o jogo mostra quando esconde a bancada
+    mp = bpy.data.materials.new('Pedestal'); mp.use_nodes = True; pr = next(x for x in mp.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')
+    pr.inputs['Base Color'].default_value = (.040, .021, .017, 1); pr.inputs['Roughness'].default_value = .42
+    q = [caixa('p', (-w, -w, z0), (w, w, z1), mp, bs) for w, z0, z1, bs in ((.285, TOPO - .030, TOPO, .008), (.262, TOPO - .052, TOPO - .030, .010), (.232, -.86, TOPO - .052, .006), (.262, -.885, -.86, .010), (.30, -.95, -.885, .010))]
+    ped = juntar(q, 'Pedestal')
+    for f in ped.data.polygons: f.use_smooth = False
+    bpy.ops.object.select_all(action='DESELECT'); b.select_set(True); p.select_set(True); ped.select_set(True)
     bpy.ops.export_scene.gltf(filepath=saida, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_tangents=False, export_image_format='AUTO')
     print('GLB', os.path.getsize(saida) // 1024, 'KB')
 

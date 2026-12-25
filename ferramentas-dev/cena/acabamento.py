@@ -61,6 +61,12 @@ def main():
     x = ler_exr(ent) * 2.0 ** ev
     h, w = x.shape[:2]; k = w / 2080
     print('luminância média', float((x @ [.2126, .7152, .0722]).mean()), 'mediana', float(np.median(x @ [.2126, .7152, .0722])))
+    # CENTRO < 1 escurece atrás da pedra, para ela se destacar
+    ce = float(os.environ.get('CENTRO', 1))
+    if ce != 1:
+        lon = (np.arange(w) + .5) / w * 130 - 65; lat = 50 - (np.arange(h) + .5) / h * 110
+        g = np.exp(-((lon[None] / 17) ** 2 + ((lat[:, None] - 1) / 21) ** 2))
+        x *= (1 - (1 - ce) * g)[..., None]
     b = np.minimum(x, 9.0)
     q = b[::4, ::4] if w >= 1000 else b
     esc = w / q.shape[1]
