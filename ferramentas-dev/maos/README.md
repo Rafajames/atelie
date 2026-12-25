@@ -29,7 +29,7 @@ pip install bpy==5.2.6 scipy pillow
 pip download anny==0.6.2 --no-deps && unzip anny-0.6.2-*.whl -d anny   # malha humana CC0 em anny/anny/data/mpfb2
 npm install -g @gltf-transform/cli
 python3 gerar.py anny/anny/data/mpfb2 maos-cru.glb --res 2048          # cerca de 1 minuto
-./compactar.sh maos-cru.glb ../../public/modelos/maos.glb 66
+./compactar.sh maos-cru.glb ../../public/modelos/maos.glb 64
 ```
 
 - `corpo.py`: lê a malha humana, o esqueleto e os pesos.

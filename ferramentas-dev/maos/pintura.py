@@ -219,6 +219,22 @@ def pele(rep, mao, unha, ao, sem):
     cor = mix(cor, srgb(.42, .25, .17), pin * .35)
     cor *= (1 - .30 * np.clip(ruga, 0, 1))[:, None]
     alt += -.00026 * np.clip(ruga, 0, 1.3) + .00004 * n3 + .00005 * n2
+    # tendões e nós nas costas da mão, para o punho fechado não parecer liso
+    ten = np.zeros(n, np.float32)
+    no = np.zeros(n, np.float32)
+    for k in (2, 3, 4, 5):
+        A = mao.j[k][0]
+        B = punho + (A - punho) * .12
+        ab = A - B
+        t = np.clip(((rep - B) @ ab) / (ab @ ab), 0, 1.04)
+        c = rep - B - np.outer(t, ab)
+        cp = c @ Ph
+        lat = np.linalg.norm(c - np.outer(cp, Ph), axis=1)
+        costas = suave(.001, -.0045, cp)
+        ten = np.maximum(ten, np.exp(-(lat / .0026) ** 2) * suave(.15, .80, t) * costas)
+        no = np.maximum(no, np.exp(-(np.linalg.norm(rep - (A - Ph * .006), axis=1) / .0085) ** 2) * suave(.002, -.003, (rep - A) @ Ph))
+    alt += .00075 * ten + .0013 * no
+    cor *= (1 + .07 * ten - .035 * (1 - ten) * suave(.02, .06, l) * suave(.125, .09, l))[:, None]
     # unhas
     u = np.clip(unha, 0, 1)
     borda = np.clip(u * (1 - u) * 4, 0, 1)
@@ -234,7 +250,7 @@ def pele(rep, mao, unha, ao, sem):
     cor *= np.stack([a ** .42, a ** .72, a ** .80], 1)
     # pó de pedra: véu fino, mais forte nos nós e nas pontas dos dedos, sem virar mancha
     veu = suave(-.35, .75, fbm(rep * 60 + 5 + sem, 4)) * (.75 + .5 * suave(-.2, .6, fbm(rep * 700 + sem, 2)))
-    po = veu * (.12 + .40 * np.clip(verm, 0, 1) + .12 * perto) * (1 - .6 * suave(.4, .7, u)) * suave(-.10, .02, l)
+    po = veu * (.13 + .42 * np.clip(verm, 0, 1) + .20 * perto + .22 * no) * (1 - .6 * suave(.4, .7, u)) * suave(-.10, .02, l)
     po = np.clip(po + .22 * np.clip(ruga, 0, 1) * veu, 0, .42)
     cor = mix(cor, srgb(.840, .800, .745), po)
     rug = np.clip(rug + .30 * po - .06 * n2, .3, .95)
