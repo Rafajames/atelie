@@ -74,8 +74,12 @@ def exportar(pecas, caminho):
         bpy.context.view_layer.objects.active = obs[0]
         if len(obs) > 1:
             bpy.ops.object.join()
-        obs[0].name = n
+        # nó com o nome combinado, sem transformação; a malha vai dentro dele (a compactação mexe na escala da malha)
+        obs[0].name = n + '_malha'
         obs[0].data.name = n
+        no = bpy.data.objects.new(n, None)
+        bpy.context.scene.collection.objects.link(no)
+        obs[0].parent = no
         for a in ('rep',):
             if a in obs[0].data.attributes:
                 obs[0].data.attributes.remove(obs[0].data.attributes[a])
