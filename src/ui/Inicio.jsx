@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, GraduationCap, Hammer, Images, Volume2, VolumeX } from 'lucide-react';
 import { Botao, Foto, Barra, Folha, Redondo, Titulo } from './partes.jsx';
 import { acharPedra, ETAPAS } from './motor.js';
 
 export default function Inicio({ peca, carregando, erro, nivel, titulo, obras, ajustes, aoSom, instalar, aoContinuar, aoNova, aoAprender, aoGaleria, versao }) {
   const [creditos, setCreditos] = useState(false);
+  // Os créditos entram no histórico: assim o botão voltar do celular fecha a folha em vez de sair do jogo.
+  const abrirCreditos = () => { history.pushState({ creditos: true }, ''); setCreditos(true); };
+  const fecharCreditos = () => { setCreditos(false); if (history.state?.creditos) history.back(); };
+  useEffect(() => {
+    if (!creditos) return;
+    const f = () => setCreditos(false);
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [creditos]);
   const etapa = peca && ETAPAS[peca.etapa || 0];
   return <section className="inicio">
     <div className="inicioTopo">
@@ -25,9 +34,9 @@ export default function Inicio({ peca, carregando, erro, nivel, titulo, obras, a
           <Botao onClick={aoGaleria} className="comLinha"><Images /><span>Galeria<small>{obras === 0 ? 'Vazia ainda' : obras === 1 ? '1 obra' : `${obras} obras`}</small></span></Botao>
         </div>
       </>}
-      <p className="versao">{carregando && !erro ? <span className="preparando"><i /> Preparando a bancada</span> : <>Versão {versao} <button type="button" className="linkCreditos" onClick={() => setCreditos(true)}>Créditos</button></>}</p>
+      <p className="versao">{carregando && !erro ? <span className="preparando"><i /> Preparando a bancada</span> : <>Versão {versao} <button type="button" className="linkCreditos" onClick={abrirCreditos}>Créditos</button></>}</p>
     </div>
-    {creditos && <Folha rotulo="Créditos" aoFechar={() => setCreditos(false)}>
+    {creditos && <Folha rotulo="Créditos" aoFechar={fecharCreditos}>
       <Titulo giz>Créditos</Titulo>
       <p>Obras, bancada, ferramentas, telas e sons feitos para o Ateliê. O Davi, a Vênus e a Nefertiti são estudos inspirados nos originais, não cópias escaneadas.</p>
       <p>Gessos do cenário: BodyParts3D © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noreferrer">CC BY 4.0</a>, adaptado por open-anatomy-3d.</p>

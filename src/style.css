@@ -170,7 +170,7 @@ svg{flex:none}
 @keyframes dedo{to{transform:translate(5px,16px)}}@keyframes dedoGira{to{transform:translateX(38px)}}@keyframes vira{to{transform:scaleX(.72)}}@keyframes dedoDosa{to{transform:translateY(-16px)}}
 
 /* ---------- Folhas ---------- */
-.veu{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(43,34,24,.42);animation:surgir .18s}
+.veu{position:absolute;inset:0;z-index:30;pointer-events:auto;display:flex;align-items:flex-end;justify-content:center;background:rgba(43,34,24,.42);animation:surgir .18s}
 @keyframes surgir{from{opacity:0}}
 .folha{position:relative;width:100%;max-width:520px;max-height:88%;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:24px 20px calc(18px + var(--sb));border-radius:18px 18px 0 0;background:var(--po),var(--gesso);box-shadow:0 -14px 50px rgba(43,30,14,.35);animation:subir .26s cubic-bezier(.2,.9,.3,1)}
 .folha:focus-visible{outline:none}
