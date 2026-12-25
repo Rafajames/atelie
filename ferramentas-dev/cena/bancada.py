@@ -11,7 +11,7 @@ from mathutils import Vector, Matrix, noise
 import comum as C
 from comum import caixa, cilindro, torno
 
-TOPO = -0.055          # altura do tampo (o prato fica em cima, com um eixo de ferro no meio)
+TOPO = -0.036          # altura do tampo; o prato (3,5 cm) assenta em cima
 FRENTE, FUNDO, LADO = -0.44, 0.47, 0.68
 
 
@@ -88,9 +88,9 @@ def madeira(nome, claro, escuro, eixo='X', po=.4, uso=.5, quinas=.5, escala=1.0)
         b = M.rampa(M.ruido(v, 260.0, 2), [(.54, 0), (.64, 1)])
         gr = M.mix(a, b, .38)
         f = mult(M, mult(M, mult(M, cima, perto), gr), po)
-        c = M.mix(c, (.80, .775, .72), f)
+        c = M.mix(c, (.66, .63, .575), f)
         rug = M.mix(rug, .95, f)
-    M.relevo(altura, .5, .0016)
+    M.relevo(altura, .8, .006)
     return M.fim(c, rug, 0.0)
 
 
@@ -109,7 +109,7 @@ def simples(nome, cor, rug=.6, metal=0.0, var=.5, esc=30.0, quinas=0.0, alvo=Non
 
 def tampo_prato():
     """Tampo do prato: tábuas coladas, marcas de graus queimadas e um traço de sanguínea na frente."""
-    m = madeira('prato', (.56, .385, .225), (.30, .175, .085), 'X', po=.55, uso=.55, quinas=0)
+    m = madeira('prato', (.40, .255, .135), (.185, .10, .046), 'X', po=.42, uso=.55, quinas=0)
     M = MATS['prato']; c, rug, met = M.saida
     n = M.no('ShaderNodeNewGeometry'); s = M.no('ShaderNodeSeparateXYZ'); M.liga(n.outputs['Position'], s.inputs[0])
     at = M.no('ShaderNodeMath', operation='ARCTAN2'); M.liga(s.outputs[0], at.inputs[0]); M.liga(s.outputs[1], at.inputs[1])
@@ -164,15 +164,15 @@ def lasca(x, y, r, mat, sem, z=TOPO):
 
 def construir():
     P = []  # partes da bancada
-    tp = madeira('tampo', (.50, .335, .19), (.235, .135, .066), 'X', po=.62, uso=.75, quinas=.6)
-    pe = madeira('pes', (.42, .275, .155), (.20, .115, .058), 'Z', po=0, uso=.5, quinas=.5)
-    tr = madeira('travessa', (.42, .275, .155), (.20, .115, .058), 'X', po=.2, uso=.5, quinas=.5)
-    cabo = madeira('cabo', (.60, .39, .20), (.36, .20, .09), 'X', po=.10, uso=.2, quinas=0, escala=2.0)
+    tp = madeira('tampo', (.335, .205, .108), (.135, .072, .034), 'X', po=.40, uso=.75, quinas=.5)
+    pe = madeira('pes', (.29, .18, .095), (.125, .07, .034), 'Z', po=0, uso=.5, quinas=.5)
+    tr = madeira('travessa', (.29, .18, .095), (.125, .07, .034), 'X', po=.2, uso=.5, quinas=.5)
+    cabo = madeira('cabo', (.46, .27, .12), (.26, .13, .052), 'X', po=.10, uso=.2, quinas=0, escala=2.0)
     aco = simples('aco', (.46, .455, .44), .40, 1.0, .5, 60, .5, (.20, .13, .085))
     ferro = simples('ferro', (.115, .11, .105), .52, .9, .5, 40, .7, (.21, .105, .05))
-    couro = simples('couro', (.30, .135, .062), .62, 0, .6, 34, .8)
+    couro = simples('couro', (.185, .078, .036), .62, 0, .6, 34, .12)
     linho = simples('linho', (.70, .63, .52), .95, 0, .35, 60)
-    esp = simples('esponja', (.72, .50, .20), .98, 0, .7, 90)
+    esp = simples('esponja', (.56, .36, .125), .98, 0, .7, 90)
     cerda = simples('cerda', (.62, .49, .30), .9, 0, .7, 160)
     marm = simples('caco', (.82, .80, .765), .72, 0, .22, 24)
     giz = simples('giz', (.47, .10, .055), .9, 0, .4, 80)
@@ -183,12 +183,12 @@ def construir():
     rr = random.Random(5)
     for i in range(n):
         y0 = FRENTE + i * L
-        dx0, dx1 = rr.uniform(-.012, .012), rr.uniform(-.012, .012); dz = rr.uniform(-.0012, .0012)
+        dx0, dx1 = rr.uniform(-.012, .012), rr.uniform(-.012, .012); dz = rr.uniform(-.0008, .0)
         o = caixa('t%d' % i, (-LADO + dx0, y0 + .0014, TOPO - .062), (LADO + dx1, y0 + L - .0014, TOPO + dz), tp, .0035)
         P.append(tabua(o, 100 + i))
     # travessas e cavaletes
     for x in (-.50, .50):
-        P.append(tabua(caixa('tv', (x - .045, FRENTE + .03, TOPO - .125), (x + .045, FUNDO - .03, TOPO - .062), madeira('tv%d' % (x > 0), (.42, .275, .155), (.20, .115, .058), 'Y', po=0, uso=.5, quinas=.5), .005), int(x * 10) + 40))
+        P.append(tabua(caixa('tv', (x - .045, FRENTE + .03, TOPO - .125), (x + .045, FUNDO - .03, TOPO - .062), madeira('tv%d' % (x > 0), (.29, .18, .095), (.125, .07, .034), 'Y', po=0, uso=.5, quinas=.5), .005), int(x * 10) + 40))
         for y, s in ((FRENTE + .10, -1), (FUNDO - .10, 1)):
             for k in (-1, 1):
                 o = cilindro('pe', (x + k * .02, y, TOPO - .10), (x + k * .10, y + s * .07, -.95), .036, .032, pe, 6, suave=False); P.append(tabua(o, int(k * 3 + s * 7 + x * 20) + 80))
@@ -199,8 +199,6 @@ def construir():
         for x in (-.50, .50):
             for dx in (-.018, .02):
                 P.append(cilindro('prego', (x + dx, FRENTE + (i + .5) * L + dx, TOPO - .004), (x + dx, FRENTE + (i + .5) * L + dx, TOPO + .0012), .0052, .0046, ferro, 8))
-    # eixo de ferro sob o prato
-    P.append(cilindro('eixo', (0, 0, TOPO - .002), (0, 0, -.036), .150, .138, ferro, 28))
     # estojo de couro com cinzéis, à esquerda
     ex, ey, ea = -.505, -.12, .22
     M0 = Matrix.Translation((ex, ey, TOPO)) @ Matrix.Rotation(ea, 4, 'Z')
@@ -228,7 +226,7 @@ def construir():
             me = bpy.data.meshes.new('fio'); bm.to_mesh(me); bm.free(); P.append(C._obj('fio', me, aco))
     # maceta de madeira deitada, atrás à esquerda
     a = Vector((-.50, .30, TOPO + .046)); d = Vector((math.cos(.5), math.sin(.5) * -1, 0)); d.normalize()
-    P.append(torno('maceta', [(.036, 0), (.044, .012), (.047, .05), (.044, .088), (.036, .10)], madeira('maceta', (.52, .34, .18), (.30, .17, .08), 'Z', po=.12, uso=.5, quinas=.3, escala=1.5), 20))
+    P.append(torno('maceta', [(.036, 0), (.044, .012), (.047, .05), (.044, .088), (.036, .10)], madeira('maceta', (.40, .24, .115), (.21, .11, .048), 'Z', po=.12, uso=.5, quinas=.3, escala=1.5), 20))
     P[-1].matrix_world = Matrix.Translation(a) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
     P.append(cilindro('cabo', a + d * .095, a + d * .235 - Vector((0, 0, .030)), .0125, .0155, cabo, 12))
     # pincel, esponja e tigela à direita, atrás
@@ -306,7 +304,7 @@ def uvs(o, peso):
         w = peso(f)
         for l in f.loops: l[uv].uv = l[uv].uv * w
     bmesh.update_edit_mesh(me)
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='ADD', margin=0.0022, shape_method='AABB')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='ADD', margin=0.0022, shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
@@ -352,6 +350,10 @@ def main():
     w = bpy.data.worlds.new('w'); sc.world = w
     P, D = construir()
     b = juntar(P, 'Bancada'); p = juntar(D, 'Prato')
+    for o, esconde in ((b, lambda c, n: n.z < -.9 and c.z < TOPO - .05 and c.z > TOPO - .066), (p, lambda c, n: n.z < -.5 or (n.xy.dot(c.xy) < 0 and abs(n.z) < .5))):
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if esconde(f.calc_center_median(), f.normal)], context='FACES')
+        bm.to_mesh(o.data); bm.free()
     print('triângulos', {o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in (b, p)}, flush=True)
     def pb(f):
         c = f.calc_center_median(); n = f.normal
