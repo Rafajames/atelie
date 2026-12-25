@@ -87,7 +87,7 @@ export default function App() {
       if (!ativo) return;
       meu = await criar({ canvas, aoEvento: e => ouvir.current(e) });
       if (!ativo) return meu.destruir();
-      at.current = meu;
+      at.current = meu; if (location.search.includes('teste')) window.at = meu; // para os testes automáticos
       const [obra, mestre] = (await Promise.all([bancada.ler('obra'), bancada.ler('mestre')])).map(g => (g?.sessao && g.salvo ? g : null));
       if (!ativo) return;
       vivo.current.peca = [obra, mestre].filter(Boolean).sort((a, b) => b.quando - a.quando)[0] || null;

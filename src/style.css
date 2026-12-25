@@ -123,7 +123,6 @@ svg{flex:none}
 .etapas b{display:block;margin-top:3px;font-size:14px;font-weight:500;color:var(--carvao-2)}
 .etapas .agora i{background:var(--sanguinea)}.etapas .agora b{font-weight:800;color:var(--sanguinea-2)}.etapas .feita b{color:var(--carvao)}
 .etapas.unica{grid-template-columns:1fr;padding-inline:26%;text-align:center}.etapas.unica i{background:var(--sanguinea)}
-.encerrar{align-self:center;margin-top:8px}.encerrar svg{color:var(--sanguinea)}
 .objetivo{align-self:center;display:flex;gap:12px;align-items:baseline;margin:8px 14px 0;padding:6px 14px;border-radius:9px;background:var(--gesso);box-shadow:var(--relevo);font-size:16px;pointer-events:none}.objetivo em{font-style:normal;font-weight:800;color:var(--sanguinea-2);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
 .avisos{align-self:center;max-width:min(74%,380px);margin-top:10px;pointer-events:none;text-align:center}
 .aviso{display:inline-block;padding:7px 14px;border-radius:9px;background:rgba(244,239,230,.95);box-shadow:0 4px 14px rgba(60,42,22,.2);font-size:16px;font-weight:500;line-height:1.25;animation:aparece .18s ease-out}
@@ -206,7 +205,7 @@ svg{flex:none}
 
 /* ---------- Resultado e galeria ---------- */
 .resultado{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-.placa{pointer-events:auto;width:100%;max-width:520px;height:50%;overflow:auto;display:flex;flex-direction:column;gap:9px;align-items:center;text-align:center;padding:18px 20px calc(10px + var(--sb));border-radius:18px 18px 0 0;background:var(--po),var(--gesso);animation:subir .4s cubic-bezier(.2,.9,.3,1)}
+.placa{pointer-events:auto;width:100%;max-width:520px;max-height:52%;overflow:auto;display:flex;flex-direction:column;gap:9px;align-items:center;text-align:center;padding:18px 20px calc(10px + var(--sb));border-radius:18px 18px 0 0;background:var(--po),var(--gesso);animation:subir .4s cubic-bezier(.2,.9,.3,1)}
 .placa>*{flex:none}.placa .giz{margin-inline:auto}.placaPedra{color:var(--carvao-2)}
 .nota{display:flex;align-items:baseline;justify-content:center;gap:10px;font-size:19px;font-weight:500}.nota b{font-family:Cinzel,serif;font-size:42px;font-weight:700;line-height:1;color:var(--sanguinea-2);font-variant-numeric:lining-nums}
 .placa .dados,.placa .dupla,.placa .botao.largo{width:100%}.placa .dupla .botao{width:100%}
@@ -231,7 +230,7 @@ svg{flex:none}
   .bandeja::before{display:none}.bolso{height:min(104px,15.5vh)}.ferro{top:6px;height:min(84px,13vh)}.pano{top:auto;height:min(44px,7vh);border-radius:5px;padding-top:min(16px,2.4vh)}.sugerida .pano::after{top:auto;bottom:4px}
   .ladoEsq{left:auto;right:calc(84px + var(--sr));bottom:22px}.ladoDir{bottom:22px}.regua{height:min(320px,46vh)}
   .pronta{bottom:26px}
-  .resultado{justify-content:flex-end;align-items:stretch;background:none}.placa{width:min(440px,46vw);height:auto;border-radius:0;justify-content:center}
+  .resultado{justify-content:flex-end;align-items:stretch;background:none}.placa{width:min(440px,46vw);max-height:none;border-radius:0;justify-content:center}
   .quadros{grid-template-columns:repeat(3,1fr)}.moldes{grid-template-columns:repeat(4,1fr)}.obras{grid-template-columns:repeat(3,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
