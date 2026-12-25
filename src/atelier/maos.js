@@ -97,20 +97,19 @@ export class Maos {
   // Coloca a ponta da ferramenta em `ponto`, inclinada a partir da normal.
   mirar(ponto, normal, rapido = false) {
     const f = FERRAMENTAS[this.ferr];
-    const u = this._u.set(0.30, 0.78, 0.62);
+    const u = this._u.set(-0.05, 0.62, 0.74);
     if (this.ferr === 'grosa') u.set(0.75, 0.45, 0.45);
     u.addScaledVector(normal, -u.dot(normal));
     if (u.lengthSq() < 0.02) u.set(0, 1, 0).addScaledVector(normal, -normal.y);
     u.normalize();
     const T = f.bate ? f.inclina : this.ferr === 'grosa' ? 1.22 : 0;
     const a = this._y.copy(normal).multiplyScalar(Math.cos(T)).addScaledVector(u, Math.sin(T));
-    if (f.bate) { a.z += 0.16; if (a.y < 0.12) a.y = 0.12; }
+    if (f.bate) { a.z += 0.18; if (a.y < 0.18) a.y = 0.18; if (a.z < 0.35) a.z = 0.35; }
     a.normalize();
     this.eixo.copy(a);
     this.corte = this.corte || V();
     this.corte.copy(u).multiplyScalar(-1);
-    const x = this._x.set(1, 0, -0.05).addScaledVector(a, -a.x).normalize();
-    if (x.lengthSq() < 0.1) x.set(0, 0, 1);
+    const x = this._x.set(1, 0, 0).addScaledVector(a, -a.x).normalize();
     const z = this._z.crossVectors(x, a);
     this._m.makeBasis(x, a, z);
     this.alvoQ.setFromRotationMatrix(this._m);
@@ -122,8 +121,8 @@ export class Maos {
   repousar(ja = false) {
     this.trabalhando = false;
     const f = FERRAMENTAS[this.ferr];
-    this.alvoP.set(f.bate ? -0.115 : 0.12, 0.035, 0.36);
-    const a = this._y.set(f.bate ? 0.20 : 0.1, 0.86, 0.42).normalize();
+    this.alvoP.set(f.bate ? -0.09 : 0.10, -0.02, 0.33);
+    const a = this._y.set(0, 0.62, 0.78).normalize();
     const x = this._x.set(1, 0, 0).addScaledVector(a, -a.x).normalize();
     const z = this._z.crossVectors(x, a);
     this._m.makeBasis(x, a, z);
@@ -188,7 +187,7 @@ export class Maos {
     if (f.bate) {
       // o martelo acompanha a cabeça do cinzel e gira em torno do antebraço
       const topo = V(0, COMPRIMENTO, 0).applyQuaternion(this.q).add(this.esq.position);
-      this.dir.position.copy(topo); this.dir.quaternion.copy(this.q);
+      this.dir.position.copy(topo); this.dir.quaternion.copy(this.q).multiply(this._giroMartelo || (this._giroMartelo = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -0.6)));
       const px = 0.33, py = -0.05, a = -this.phi;
       const c = Math.cos(a), s = Math.sin(a);
       this.balanco.position.set(px - (px * c - py * s), py - (px * s + py * c), this.phi * 0.045);

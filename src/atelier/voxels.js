@@ -291,7 +291,7 @@ export class Pedra {
         const dx = (i - c[0]) * ir;
         const r2 = dx * dx + dy * dy + dz * dz;
         if (r2 >= 1) continue;
-        const w = (1 - r2) * (1 - r2);
+        const w = 1 - r2 * r2;
         let novo = old;
         if (alisar) {
           const m = (d[p - 1] + d[p + 1] + d[p - SY] + d[p + SY] + d[p - SZ] + d[p + SZ]) / 6;

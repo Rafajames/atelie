@@ -31,12 +31,12 @@ export class Cena {
   constructor(renderer, scene, base) {
     this.renderer = renderer; this.scene = scene; this.base = base;
     this.giro = new THREE.Group(); scene.add(this.giro);
-    const chave = this.chave = new THREE.DirectionalLight('#fff4e4', 3.1);
+    const chave = this.chave = new THREE.DirectionalLight('#fff1dd', 2.35);
     chave.position.copy(LUZ).multiplyScalar(1.1); chave.target.position.set(0, 0.24, 0);
     chave.castShadow = true; chave.shadow.mapSize.set(1024, 1024);
     const c = chave.shadow.camera; c.left = -0.62; c.right = 0.62; c.top = 0.62; c.bottom = -0.62; c.near = 0.3; c.far = 4.5;
     chave.shadow.bias = -0.0006; chave.shadow.normalBias = 0.006; chave.shadow.radius = 5;
-    const contra = this.contra = new THREE.DirectionalLight('#ffb877', 1.15); contra.position.set(1.4, 0.9, -1.1);
+    const contra = this.contra = new THREE.DirectionalLight('#ffb877', 0.7); contra.position.set(1.4, 0.9, -1.1);
     scene.add(chave, chave.target, contra);
     this.fundo = new THREE.Group(); scene.add(this.fundo);
     this.dirLuz = LUZ.clone().normalize();
@@ -65,7 +65,7 @@ export class Cena {
     if (luz) { luz.mapping = THREE.EquirectangularReflectionMapping; this.env = pmrem.fromEquirectangular(luz).texture; luz.dispose(); }
     else this.env = pmrem.fromScene(ambienteReserva(), 0.03).texture;
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 1;
+    this.scene.environmentIntensity = luz ? 0.62 : 1;
     pmrem.dispose();
     if (bancada && bancada.scene.getObjectByName('Prato')) {
       const b = bancada.scene.getObjectByName('Bancada'), p = bancada.scene.getObjectByName('Prato');

@@ -91,15 +91,17 @@ vec3 corPedra(vec3 p, float f) {
   }
   vec4 n1 = texture(uRuido, q * 0.62 + w * 0.42);
   vec3 c = mix(uCorA, uCorB, smoothstep(0.36, 0.72, n1.r) * uPele.x);
-  // veios principais: finos, tortos, que aparecem e somem
-  vec3 s = q * 0.38 + w * 0.50 + (n1.rgb - 0.5) * 0.10;
-  float m1 = abs(texture(uRuido, s).g - 0.5);
-  float gross = uVeio.y * (0.35 + 1.5 * n1.g);
-  float v1 = (1.0 - smoothstep(gross * 0.15, gross, m1)) * smoothstep(0.30, 0.62, texture(uRuido, q * 0.33 + 0.21).r + 0.08);
-  float halo = (1.0 - smoothstep(0.0, gross * 4.5, m1)) * 0.28;
-  // veios finos
-  float m2 = abs(texture(uRuido, q * 1.1 + w * 0.7 + 0.5).r - 0.5);
-  float v2 = (1.0 - smoothstep(0.0, uVeio.y * 0.55, m2)) * smoothstep(0.42, 0.66, n1.g);
+  // veios principais: riscos longos em diagonal, tortos, que engrossam e somem
+  float corre = dot(q, vec3(0.62, 0.93, 0.35)) * 1.25 + w.x * 1.9 + w.y * 0.9 + (n1.g - 0.5) * 0.55;
+  float m1 = abs(fract(corre) - 0.5);
+  float presenca = smoothstep(0.40, 0.66, texture(uRuido, q * 0.29 + 0.21).r);
+  float gross = uVeio.y * (0.25 + 1.7 * presenca * n1.r * 1.6);
+  float v1 = (1.0 - smoothstep(gross * 0.12, gross, m1)) * (0.25 + 0.75 * presenca);
+  float halo = (1.0 - smoothstep(0.0, 0.17, m1)) * 0.26 * presenca;
+  // veios finos cruzados
+  float corre2 = dot(q, vec3(-0.75, 0.55, 0.62)) * 2.1 + w.z * 2.3 + (n1.b - 0.5) * 0.12;
+  float m2 = abs(fract(corre2) - 0.5);
+  float v2 = (1.0 - smoothstep(0.0, uVeio.y * 0.42, m2)) * smoothstep(0.46, 0.70, n1.g);
   c = mix(c, uCorVeio2, v2 * uVeio.w);
   c = mix(c, uCorVeio, clamp(v1 + halo, 0.0, 1.0) * uVeio.z);
   return c * (0.965 + 0.07 * texture(uRuido, p * 24.0).b);
