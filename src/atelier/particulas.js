@@ -12,7 +12,7 @@ function geometriaCaco() {
   const mapa = new Map();
   for (let i = 0; i < p.count; i++) {
     const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join();
-    if (!mapa.has(k)) mapa.set(k, [0.75 + Math.random() * 0.6, 0.45 + Math.random() * 0.35, 0.7 + Math.random() * 0.7]);
+    if (!mapa.has(k)) mapa.set(k, [0.7 + Math.random() * 0.7, 0.25 + Math.random() * 0.3, 0.6 + Math.random() * 0.6]);
     const s = mapa.get(k);
     p.setXYZ(i, p.getX(i) * s[0], p.getY(i) * s[1], p.getZ(i) * s[2]);
   }
@@ -73,7 +73,7 @@ export class Particulas {
       c.q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       c.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(36);
       const r = Math.random();
-      c.s = tam * (0.35 + r * r * 1.5);
+      c.s = tam * (0.28 + r * r * r * 1.7);
     }
     this.sujo = true;
   }
