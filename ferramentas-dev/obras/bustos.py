@@ -4,6 +4,7 @@ As contas do cabelo usam a "medida da cabeca": decimetros a partir do meio dos o
 (u = lado, e = altura, w = frente), depois escaladas para o bloco.
 """
 import numpy as np
+from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
 import grade as g
@@ -43,6 +44,11 @@ class Cabeca:
         self.metros = (X, Y, Z)
         u, e, w = self.locais()
         self.d = np.minimum(self.d, elipsoide(np.abs(u), e, w, (0.29, 0.0, -0.02), (0.25, 0.15, 0.125)))
+        self.d = np.minimum(self.d, elipsoide(np.abs(u), e, w, (0.185, -0.005, 0.015), (0.10, 0.065, 0.095)))
+        # fecha a fresta do canto interno dos olhos
+        canto = elipsoide(np.abs(u), e, w, (0.165, -0.01, 0.10), (0.085, 0.07, 0.12)) < 0
+        cheio = ndi.maximum_filter(ndi.minimum_filter(self.d, 5), 5)
+        self.d = np.where(canto, np.minimum(self.d, cheio), self.d)
 
     def locais(self):
         """Coordenadas presas a cabeca (desfaz o giro), para a linha do cabelo acompanhar."""
@@ -155,6 +161,32 @@ def davi(x, y, z, h):
     return g.smin(d, pe, 0.008)
 
 
+def trancado(U, E, W, pts, raio, passo=0.60, fios=3, fundo=0.30, afina=0.55):
+    """Rolo de cabelo torcido ao longo de uma curva; afina para a ponta final."""
+    p = curva(pts, 40)
+    seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    s = np.r_[0, np.cumsum(seg)]
+    T = np.gradient(p, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
+    N = [np.cross(T[0], [0.0, 0.0, 1.0])]
+    for t in T[1:]:
+        n = N[-1] - (N[-1] @ t) * t
+        N.append(n / (np.linalg.norm(n) + 1e-9))
+    N = np.array(N)
+    B = np.cross(T, N)
+    q = np.stack([U, E, W], -1).reshape(-1, 3)
+    lo, hi = p.min(0) - 3 * raio, p.max(0) + 3 * raio
+    perto = ((q > lo) & (q < hi)).all(1)
+    dist, i = cKDTree(p).query(q[perto])
+    o = q[perto] - p[i]
+    ang = np.arctan2((o * B[i]).sum(1), (o * N[i]).sum(1))
+    r = raio * (1 - (1 - afina) * degrau(0.55, 1.0, s[i] / s[-1]))
+    onda = np.abs(np.cos((ang + 2 * np.pi * s[i] / passo) * fios / 2)) ** 0.75
+    d = np.full(len(q), 9.0)
+    d[perto] = (dist - r * (1 - fundo + fundo * onda)) * 0.85
+    return d.reshape(U.shape)
+
+
 def venus(x, y, z, h):
     pesos = {'macrodetails/caucasian-female-young': 1, 'macrodetails/universal-female-young-averagemuscle-averageweight': 1,
              'nose-greek-moregreek': 0.75, 'head/head-oval': 0.5, 'chin/chin-prominent-more': 0.15, 'chin/chin-width-max': 0.25,
@@ -168,14 +200,14 @@ def venus(x, y, z, h):
     lc = [(-2.4, -0.62), (-1.60, -0.58), (-1.15, -0.42), (-0.85, -0.16), (-0.62, 0.02), (-0.42, 0.28), (-0.22, 0.52), (0.02, 0.66), (0.5, 0.74)]
     borda = E - linha(W, lc)
     pele = degrau(-0.03, 0.13, borda) * degrau(-1.25, -1.05, E)
-    sul = degrau(0.30, 1.0, np.abs(np.sin(borda * 10.5 + 0.75 * np.sin(W * 5.0 + AU * 2.6) + 0.5)) ** 0.8)
-    vol = 0.19 + 0.09 * degrau(0.25, 0.62, AU) * degrau(-1.5, -0.7, W) + 0.03 * np.sin(W * 4.2 + 1.0) * degrau(0.2, 0.6, AU)
-    risca = 0.07 * degrau(0.06, 0.0, AU) * degrau(-1.1, -0.7, W)
-    d = corpo - pele * (vol - 0.080 * sul - risca)
-    # fita que prende o cabelo
-    pl = (E - 0.98 - (W - 0.02) * 0.52)
-    fita = np.maximum(np.abs(pl) - 0.062, corpo - 0.265 - 0.075 * degrau(0.25, 0.62, AU))
-    d = g.smin(d, np.maximum(fita, 0.16 - corpo), 0.012)
+    # do alto para a nuca: mechas em leque que se juntam no coque
+    fi = np.arctan2(U, E + 0.05)
+    sul = degrau(0.0, 1.0, np.abs(np.sin(fi * 6.0 + 0.45 * np.sin(W * 4.2 + np.abs(fi) * 1.2) + np.pi / 2)) ** 0.7)
+    vol = 0.17 + 0.05 * degrau(0.25, 0.62, AU) * degrau(-1.5, -0.7, W)
+    d = corpo - pele * (vol - 0.095 * (1 - sul))
+    # rolo torcido que contorna o rosto, da risca ate o coque, de cada lado
+    rolo = [(0.0, 0.745, 0.140), (0.24, 0.715, 0.105), (0.47, 0.560, -0.040), (0.655, 0.330, -0.290), (0.755, 0.090, -0.620), (0.770, -0.070, -0.980), (0.640, -0.150, -1.330), (0.360, -0.120, -1.600)]
+    d = g.smin(d, trancado(AU, E, W, rolo, 0.185), 0.03)
     # coque baixo com caracol
     qx, qy, qz = U / 0.47, (E + 0.08) / 0.43, (W + 1.76) / 0.42
     ro = np.hypot(qx, qy)

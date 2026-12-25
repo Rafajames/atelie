@@ -177,6 +177,11 @@ def _girar_y(X, Z, cx, cz, graus):
 
 def onca(X, Y, Z):
     """Onca-pintada deitada, cabeca virada para quem olha, rosetas em sulco no pelo."""
+    k = 0.0043 / 0.0045  # cabe em 0,49 m de bloco
+    return _onca(X / k, Y / k, Z / k) * k
+
+
+def _onca(X, Y, Z):
     AZ = np.abs(Z)
     # tronco
     d = elipsoide(X, Y, Z, (-0.045, 0.138, 0), (0.160, 0.076, 0.070))
