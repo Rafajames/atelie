@@ -165,7 +165,7 @@ export class Maos {
   repousar(ja = false) {
     this.trabalhando = false;
     const f = FERRAMENTAS[this.ferr];
-    this.alvoP.set(f.bate ? -0.09 : 0.10, -0.02, 0.33);
+    this.alvoP.set(f.bate ? -0.10 : 0.10, -0.045, 0.35);
     const a = this._y.set(0, 0.62, 0.78).normalize();
     const x = this._x.set(1, 0, 0).addScaledVector(a, -a.x).normalize();
     const z = this._z.crossVectors(x, a);

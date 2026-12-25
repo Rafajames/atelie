@@ -32,7 +32,7 @@ export class Cena {
   constructor(renderer, scene, base) {
     this.renderer = renderer; this.scene = scene; this.base = base;
     this.giro = new THREE.Group(); scene.add(this.giro);
-    const chave = this.chave = new THREE.DirectionalLight('#fff1dd', 2.6);
+    const chave = this.chave = new THREE.DirectionalLight('#fff1dd', 2.35);
     chave.position.copy(LUZ).multiplyScalar(1.1); chave.target.position.set(0, 0.24, 0);
     chave.castShadow = true; chave.shadow.mapSize.set(1024, 1024);
     const c = chave.shadow.camera; c.left = -0.62; c.right = 0.62; c.top = 0.62; c.bottom = -0.62; c.near = 0.3; c.far = 4.5;

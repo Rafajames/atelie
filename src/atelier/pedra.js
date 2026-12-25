@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 // Aparência de cada pedra. As regras (dureza etc.) ficam em src/data.js.
 export const APARENCIA = {
-  carrara: { a: '#ebe6de', b: '#c6c9cd', veio: '#6b747f', veio2: '#a3a8ae', escala: 2.3, largura: 0.036, forca: 0.72, fino: 0.45, nuvem: 0.9, polido: 0.13, sss: 1, po: '#f6f4ef' },
+  carrara: { a: '#e4dfd7', b: '#c0c4c9', veio: '#707985', veio2: '#a9aeb4', escala: 2.3, largura: 0.040, forca: 0.60, fino: 0.26, nuvem: 0.9, polido: 0.13, sss: 1, po: '#f6f4ef' },
   nero: { a: '#141417', b: '#26262b', veio: '#efeae0', veio2: '#8b8a88', escala: 2.0, largura: 0.020, forca: 0.95, fino: 0.5, nuvem: 0.6, polido: 0.09, sss: 0.15, po: '#a5a5aa' },
   rosa: { a: '#ecc9b8', b: '#d9a08c', veio: '#9c5c4c', veio2: '#f6e4da', escala: 2.1, largura: 0.026, forca: 0.55, fino: 0.42, nuvem: 0.95, polido: 0.15, sss: 0.9, po: '#f5e2d8' },
   sabao: { a: '#84917f', b: '#5e6d61', veio: '#3f4d45', veio2: '#a5ae98', escala: 2.6, largura: 0.035, forca: 0.45, fino: 0.5, nuvem: 1, polido: 0.34, sss: 0.35, po: '#c3cabd' },
@@ -133,7 +133,7 @@ float marcas(vec3 p, vec3 n, float f, float px) {
     vec2 d = vec2(cos(a), sin(a));
     float r = dot(q, vec2(-d.y, d.x));
     if (wg > 0.01) h += wg * (0.00066 * borda * (1.0 - smoothstep(0.0011, 0.0034, px)) * (abs(sin(r * 3.14159 / 0.0066 + sorteio(cel + 3.0) * 6.0)) - 0.64) + (texture(uRuido, p * 26.0).b - 0.5) * 0.0010 * (1.0 - smoothstep(0.0006, 0.0022, px)));
-    if (wc > 0.01) { float x = fract(r / 0.0145 + sorteio(cel + 5.0)); h += wc * (0.00085 * borda * (1.0 - smoothstep(0.0014, 0.0045, px)) * (x < 0.9 ? x / 0.9 - 0.5 : 0.5 - (x - 0.9) * 10.0) + (texture(uRuido, p * 30.0).b - 0.5) * 0.0004 * (1.0 - smoothstep(0.0005, 0.0018, px))); }
+    if (wc > 0.01) { float x = fract(r / 0.0145 + sorteio(cel + 5.0)); h += wc * (0.00060 * borda * (1.0 - smoothstep(0.0012, 0.0036, px)) * (x < 0.72 ? x / 0.72 - 0.5 : 0.5 - (x - 0.72) / 0.28) + (texture(uRuido, p * 30.0).b - 0.5) * 0.0004 * (1.0 - smoothstep(0.0005, 0.0018, px))); }
   }
   if (wr > 0.01) h += wr * (1.0 - smoothstep(0.0004, 0.0016, px)) * ((texture(uRuido, p * vec3(60.0, 17.0, 60.0)).b - 0.5) * 0.00042 + (texture(uRuido, p * vec3(19.0, 63.0, 29.0) + 0.3).b - 0.5) * 0.00036);
   return h;

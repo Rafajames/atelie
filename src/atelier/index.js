@@ -61,6 +61,7 @@ class Atelier {
     this.mat.userData.u.uLuzCor.value.copy(this.cena.chave.color).multiplyScalar(this.cena.chave.intensity / Math.PI);
     this._quadro = t => { if (!this.vivo) return; this._raf = requestAnimationFrame(this._quadro); this.quadro(t); };
     this._raf = requestAnimationFrame(this._quadro);
+    if (import.meta.env.DEV) window.atelie = this; // para testar pelo console
   }
 
   // ---------- peça ----------
