@@ -8,6 +8,7 @@ Só entra material CC0, domínio público, MIT ou CC BY. As grades em `public/ob
 | Muiraquitã | `modelos.py` (feito para o Ateliê) | Projeto Ateliê | Original do projeto |
 | Onça-pintada | `modelos.py` (feito para o Ateliê) | Projeto Ateliê | Original do projeto |
 | Busto de Davi | `bustos.py`: estudo feito para o Ateliê, inspirado em Michelangelo (não é o escaneamento do original), sobre a malha humana e os alvos do MakeHuman (npm `makehuman-data` 0.0.2) | MakeHuman Team e Projeto Ateliê | CC0 (malha e alvos do MakeHuman) + original do projeto |
+| Nefertiti | `bustos.py`: estudo feito para o Ateliê, inspirado no busto de Tutmés (não é o escaneamento do original), sobre a malha do MakeHuman | MakeHuman Team e Projeto Ateliê | CC0 (malha e alvos do MakeHuman) + original do projeto |
 
 ## Como gerar de novo
 

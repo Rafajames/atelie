@@ -41,6 +41,8 @@ class Cabeca:
         X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
         self.U, self.E, self.W = [((A - s) / esc) for A, s in zip((X, Y, Z), self.olho)]
         self.metros = (X, Y, Z)
+        u, e, w = self.locais()
+        self.d = np.minimum(self.d, elipsoide(np.abs(u), e, w, (0.29, 0.0, -0.02), (0.25, 0.15, 0.125)))
 
     def locais(self):
         """Coordenadas presas a cabeca (desfaz o giro), para a linha do cabelo acompanhar."""
@@ -61,6 +63,10 @@ class Cabeca:
         q = np.stack([q[:, 0] * np.cos(a) - q[:, 1] * np.sin(a), q[:, 0] * np.sin(a) + q[:, 1] * np.cos(a), q[:, 2]], 1)
         a = np.radians(-self.giro)
         return np.stack([q[:, 0] * np.cos(a) + q[:, 2] * np.sin(a), q[:, 1], -q[:, 0] * np.sin(a) + q[:, 2] * np.cos(a)], 1) + [0, -1.0, -0.85]
+
+
+def smax(a, b, k):
+    return -g.smin(-a, -b, k)
 
 
 def linha(w, pts):
@@ -144,16 +150,9 @@ def davi(x, y, z, h):
     # busto: peito cortado em curva sobre o pe
     corte = elipsoide(X, Y, Z, (0, 0.180, 0.000), (0.150, 0.114, 0.098))
     corte = g.smin(corte, elipsoide(X, Y, Z, (0, 0.385, 0.02), (0.30, 0.25, 0.30)), 0.01)
-    d = np.maximum(d * C.esc, corte)
+    d = smax(d * C.esc, corte, 0.006)
     pe = socalo(X, Y, Z, 0.080, 0.098)
     return g.smin(d, pe, 0.008)
-
-
-def fios_ondulados(C, U, E, W, n=11, onda=0.9, passo=4.2, polo=(-0.05, 0.0)):
-    """Sulcos de cabelo penteado da testa para a nuca, em ondas (1 no fundo do sulco)."""
-    fi = np.arctan2(U, E - polo[0])
-    s = np.sin(fi * n + onda * np.sin(W * passo + np.abs(fi) * 1.2))
-    return degrau(0.35, 1.0, np.abs(s) ** 0.8)
 
 
 def venus(x, y, z, h):
@@ -169,13 +168,13 @@ def venus(x, y, z, h):
     lc = [(-2.4, -0.62), (-1.60, -0.58), (-1.15, -0.42), (-0.85, -0.16), (-0.62, 0.02), (-0.42, 0.28), (-0.22, 0.52), (0.02, 0.66), (0.5, 0.74)]
     borda = E - linha(W, lc)
     pele = degrau(-0.03, 0.13, borda) * degrau(-1.25, -1.05, E)
-    sul = fios_ondulados(C, U, E, W, n=12)
+    sul = degrau(0.30, 1.0, np.abs(np.sin(borda * 10.5 + 0.75 * np.sin(W * 5.0 + AU * 2.6) + 0.5)) ** 0.8)
     vol = 0.19 + 0.09 * degrau(0.25, 0.62, AU) * degrau(-1.5, -0.7, W) + 0.03 * np.sin(W * 4.2 + 1.0) * degrau(0.2, 0.6, AU)
     risca = 0.07 * degrau(0.06, 0.0, AU) * degrau(-1.1, -0.7, W)
-    d = corpo - pele * (vol - 0.075 * sul - risca)
+    d = corpo - pele * (vol - 0.080 * sul - risca)
     # fita que prende o cabelo
     pl = (E - 0.98 - (W - 0.02) * 0.52)
-    fita = np.maximum(np.abs(pl) - 0.050, corpo - 0.255 - 0.05 * degrau(0.25, 0.62, AU))
+    fita = np.maximum(np.abs(pl) - 0.062, corpo - 0.265 - 0.075 * degrau(0.25, 0.62, AU))
     d = g.smin(d, np.maximum(fita, 0.16 - corpo), 0.012)
     # coque baixo com caracol
     qx, qy, qz = U / 0.47, (E + 0.08) / 0.43, (W + 1.76) / 0.42
@@ -183,21 +182,15 @@ def venus(x, y, z, h):
     coq = (np.sqrt(ro ** 2 + qz ** 2) - 1) * 0.42
     coq = coq + 0.060 * degrau(0.1, 0.95, np.cos(np.arctan2(qy, qx) + ro * 9.0)) * degrau(1.2, 0.9, ro) * (qz < 0.4)
     d = g.smin(d, coq, 0.05)
-    # duas mechas soltas pelo pescoco
     Uo, Eo, Wo = C.U, C.E, C.W
-    for s in (-1, 1):
-        p = curva([(s * 0.62, -0.30, -1.20), (s * 0.58, -0.72, -1.22), (s * 0.62, -1.10, -1.08), (s * 0.78, -1.42, -0.88), (s * 0.80, -1.66, -0.62), (s * 0.74, -1.92, -0.44)], 6)
-        m = fio(Uo, Eo, Wo, p, 0.120) + 0.035 * degrau(-1.35, -2.05, Eo)
-        m = m + 0.034 * degrau(0.0, 1.0, np.sin(Eo * 15 + s * Uo * 13 + Wo * 13))
-        d = g.smin(d, m, 0.03)
     # manto em diagonal, com dobras que acompanham a borda
     decote = Eo + 1.60 + 0.16 * Uo + 0.36 * np.exp(-(Uo / 0.62) ** 2) * degrau(-1.3, -0.7, Wo) + 0.10 * degrau(-0.8, -1.3, Wo)
     man = degrau(0.04, -0.10, decote)
     dobra = 0.5 + 0.5 * np.cos(decote * 19 + 0.8 * np.sin(Uo * 3.1) + 0.5 * np.sin(Wo * 4.0))
-    d = np.minimum(d, corpo - man * (0.075 + 0.115 * dobra ** 1.3))
+    d = np.minimum(d, corpo - man * (0.070 + 0.150 * dobra ** 1.4))
     corte = elipsoide(X, Y, Z, (0, 0.182, -0.026), (0.190, 0.126, 0.116))
     corte = g.smin(corte, elipsoide(X, Y, Z, (0, 0.440, -0.01), (0.30, 0.26, 0.30)), 0.012)
-    d = np.maximum(d * C.esc, corte)
+    d = smax(d * C.esc, corte, 0.006)
     return g.smin(d, socalo(X, Y, Z, 0.070, 0.100, cz=-0.018), 0.008)
 
 

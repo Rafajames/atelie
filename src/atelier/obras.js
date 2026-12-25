@@ -31,6 +31,12 @@ export const obras = [
     arquivo: 'obras/davi.bin', nx: 86, ny: 128, nz: 90, h: 0.0045, dificuldade: 5,
     miniatura: 'obras/davi.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
   },
+  {
+    id: 'nefertiti', nome: 'Nefertiti', autor: 'Ateliê, inspirado no busto de Tutmés', epoca: 'original de cerca de 1345 a.C.',
+    texto: 'A rainha do Egito com a coroa alta, o pescoço longo e o colar de contas. A coroa se resolve cedo, com planos limpos. O pescoço fino pede golpes leves.',
+    arquivo: 'obras/nefertiti.bin', nx: 78, ny: 128, nz: 100, h: 0.0045, dificuldade: 4,
+    miniatura: 'obras/nefertiti.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
 ];
 
 export const obraPorId = (id) => obras.find((o) => o.id === id);
