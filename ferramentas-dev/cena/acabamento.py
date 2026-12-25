@@ -71,7 +71,7 @@ def main():
     # poeira só aparece onde o ar está iluminado
     luz = gaussian_filter((x @ np.array([.2126, .7152, .0722])), 26 * k)
     x += (poeira(h, w) * np.clip(luz * .9, .02, .55))[..., None] * np.array([1.0, .90, .74]) * .42
-    y = agx_fim(agx(x), float(os.environ.get('SAT', 1.28)), float(os.environ.get('POT', 1.28)))
+    y = agx_fim(agx(x), float(os.environ.get('SAT', 1.2)), float(os.environ.get('POT', 1.9)))
     g = np.random.default_rng(1).normal(0, .0035, (h, w, 1))
     im = Image.fromarray((np.clip(y + g, 0, 1) * 255 + .5).astype(np.uint8))
     if len(sys.argv) > 6:
