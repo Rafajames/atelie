@@ -1,9 +1,10 @@
 // Carrega a obra que está "guardada" dentro do bloco: um arquivo de grade (.bin),
 // um molde de torno (perfil girado) ou nada, no bloco livre.
 import { moldes } from '../molde/moldeData.js';
+import { arquivo } from '../atualizar.js';
+import { obras } from './obras.js';
 
-const mod = import.meta.glob('./obras.js', { eager: true })['./obras.js'];
-export const obras = mod?.obras || [];
+
 const cache = new Map();
 
 async function abrirBin(url, n) {
@@ -58,7 +59,7 @@ export async function carregarObra(id, base = './') {
   if (cache.has(id)) return cache.get(id);
   let d;
   const o = obras.find(x => x.id === id), m = moldes.find(x => x.id === id);
-  if (o) d = { nx: o.nx, ny: o.ny, nz: o.nz, h: o.h, alvo: await abrirBin(base + o.arquivo, o.nx * o.ny * o.nz) };
+  if (o) d = { nx: o.nx, ny: o.ny, nz: o.nz, h: o.h, alvo: await abrirBin(arquivo(o.arquivo, base), o.nx * o.ny * o.nz) };
   else if (m) d = girarPerfil(m);
   else throw new Error('Obra desconhecida: ' + id);
   cache.set(id, d);

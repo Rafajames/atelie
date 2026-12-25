@@ -8,11 +8,12 @@ import { Maos } from './maos.js';
 import { Cena } from './cena.js';
 import { FERRAMENTAS, faixaForca } from './ferramentas.js';
 import { carregarObra } from './carregar.js';
+import { arquivo } from '../atualizar.js';
 import { materials } from '../data.js';
+import { som } from './som.js';
 
-const somMod = import.meta.glob('./som.js', { eager: true })['./som.js'];
-const mudo = new Proxy({}, { get: () => () => {} });
-export const som = somMod?.som || mudo;
+export { som };
+
 
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -55,7 +56,7 @@ class Atelier {
   }
 
   async preparar() {
-    await Promise.all([this.cena.carregar(), this.maos.carregar(this.base + 'modelos/maos.glb')]);
+    await Promise.all([this.cena.carregar(), this.maos.carregar(arquivo('modelos/maos.glb', this.base))]);
     this.maos.esconder(true); this.maos.escondido = 1;
     this.mat.userData.u.uLuzCor.value.copy(this.cena.chave.color).multiplyScalar(this.cena.chave.intensity / Math.PI);
     this._quadro = t => { if (!this.vivo) return; this._raf = requestAnimationFrame(this._quadro); this.quadro(t); };

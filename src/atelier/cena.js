@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { arquivo } from '../atualizar.js';
 
 const LUZ = new THREE.Vector3(-1.2, 1.7, 0.9);
 
@@ -50,7 +51,7 @@ export class Cena {
     return o;
   }
   async carregar() {
-    const url = n => this.base + 'cena/' + n;
+    const url = n => arquivo('cena/' + n, this.base);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const tl = new THREE.TextureLoader();
     const tenta = p => p.then(v => v, () => null);
@@ -80,7 +81,7 @@ export class Cena {
   }
   async vitrine(liga) {
     if (liga && !this.fundoV) {
-      const t = await new THREE.TextureLoader().loadAsync(this.base + 'cena/fundo-vitrine.jpg').catch(() => null);
+      const t = await new THREE.TextureLoader().loadAsync(arquivo('cena/fundo-vitrine.jpg', this.base)).catch(() => null);
       if (t) { t.colorSpace = THREE.SRGBColorSpace; this.fundoV = this.esfera(t); this.fundoV.scale.x = -1; this.fundo.add(this.fundoV); }
     }
     if (this.fundoV) { this.fundoV.visible = liga; this.fundoMesh.visible = !liga; }
