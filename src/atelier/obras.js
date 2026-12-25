@@ -37,6 +37,12 @@ export const obras = [
     arquivo: 'obras/nefertiti.bin', nx: 78, ny: 128, nz: 100, h: 0.0045, dificuldade: 4,
     miniatura: 'obras/nefertiti.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
   },
+  {
+    id: 'venus', nome: 'Busto de Vênus', autor: 'Ateliê, inspirado na Vênus de Milo', epoca: 'original de cerca de 125 a.C.',
+    texto: 'Cabelo repartido em ondas, preso num coque baixo, e um manto que cruza o peito. Comece pelo contorno dos ombros e deixe os sulcos do cabelo para a gradina e o cinzel.',
+    arquivo: 'obras/venus.bin', nx: 92, ny: 128, nz: 98, h: 0.0045, dificuldade: 4,
+    miniatura: 'obras/venus.webp', fonte: 'Modelado para o Ateliê sobre a malha humana do MakeHuman', licenca: 'CC0 (MakeHuman) e original do projeto',
+  },
 ];
 
 export const obraPorId = (id) => obras.find((o) => o.id === id);
