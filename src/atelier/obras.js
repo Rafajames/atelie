@@ -1,0 +1,24 @@
+// Obras que o motor revela dentro da pedra.
+// Cada arquivo e um gzip de Int8Array com nx*ny*nz valores, indice x + nx*(y + ny*z).
+// Valor = distancia com sinal ate a superficie em 1/16 de voxel (negativo = dentro da obra),
+// limitada a +-127. O valor nunca e zero. As amostras ficam no CENTRO de cada voxel:
+//   x = (i + 0.5 - nx / 2) * h    y = (j + 0.5 - 2) * h    z = (k + 0.5 - nz / 2) * h
+// O bloco de pedra mede (nx-4)*h por (ny-4)*h por (nz-4)*h, com a base em y = 0.
+// Geradas por ferramentas-dev/obras; fontes e licencas em ferramentas-dev/obras/CREDITOS.md.
+
+export const obras = [
+  {
+    id: 'vaso', nome: 'Vaso de jardim', autor: 'Ateliê', epoca: 'à moda clássica',
+    texto: 'Gomos na barriga, guirlanda de folhas e duas alças em voluta, no espírito do Vaso Médici. A boca é aberta e as alças são finas: chegue perto delas com golpes curtos.',
+    arquivo: 'obras/vaso.bin', nx: 100, ny: 128, nz: 92, h: 0.0045, dificuldade: 3,
+    miniatura: 'obras/vaso.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
+  },
+  {
+    id: 'muiraquita', nome: 'Muiraquitã', autor: 'Ateliê, inspirado nos povos do Tapajós', epoca: 'tradição amazônica',
+    texto: 'O sapo de pedra verde do baixo Amazonas, amuleto de sorte e proteção. As formas são cheias e redondas, boas para treinar o desbaste antes dos rostos.',
+    arquivo: 'obras/muiraquita.bin', nx: 88, ny: 122, nz: 76, h: 0.0045, dificuldade: 1,
+    miniatura: 'obras/muiraquita.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',
+  },
+];
+
+export const obraPorId = (id) => obras.find((o) => o.id === id);
