@@ -58,6 +58,7 @@ def torneado(X, Y, Z, perfil):
     rr, cc = polygon((y + 0.05) / u, r / u + W, m.shape)
     m[rr, cc] = True
     d = (ndi.distance_transform_edt(~m) - ndi.distance_transform_edt(m)) * u
+    d = ndi.gaussian_filter(d, 2.5)  # tira os degraus do desenho em pixels
     R = np.hypot(X, Z)
     return ndi.map_coordinates(d.astype(np.float32), [(Y + 0.05) / u, R / u + W], order=1, mode='nearest').astype(np.float64)
 
