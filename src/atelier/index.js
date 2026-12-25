@@ -566,7 +566,8 @@ class Atelier {
     if (typeof this.qualidade === 'number') return;
     this.tempos.push(ms); if (this.tempos.length < 45) return;
     const o = [...this.tempos].sort((a, b) => a - b), med = o[o.length >> 1]; this.tempos = [];
-    if (med > 26 && this.dpr > 0.9) { this.dpr = Math.max(0.85, this.dpr - 0.25); this.tamanho(); this._baixou = performance.now(); }
+    if (med > 26 && this.dpr > 0.9) { this.dpr = Math.max(0.85, this.dpr - (med > 42 ? 0.5 : 0.25)); this.tamanho(); this._baixou = performance.now(); }
+    else if (med > 38 && this.cena.chave.castShadow) { this.cena.chave.castShadow = false; this._baixou = performance.now(); } // aparelho simples: fica sem sombra projetada
     else if (med < 13 && this.dpr < this.dprMax && performance.now() - (this._baixou || 0) > 15000) { this.dpr = Math.min(this.dprMax, this.dpr + 0.25); this.tamanho(); }
   }
   quadro(t) {
