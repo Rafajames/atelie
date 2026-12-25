@@ -92,14 +92,14 @@ vec3 corPedra(vec3 p, float f) {
   vec4 n1 = texture(uRuido, q * 0.62 + w * 0.42);
   vec3 c = mix(uCorA, uCorB, smoothstep(0.36, 0.72, n1.r) * uPele.x);
   // veios principais: riscos longos em diagonal, tortos, que engrossam e somem
-  float corre = dot(q, vec3(0.62, 0.93, 0.35)) * 1.25 + w.x * 1.9 + w.y * 0.9 + (n1.g - 0.5) * 0.55;
+  float corre = dot(q, vec3(0.62, 0.93, 0.35)) * 1.9 + w.x * 1.05 + w.y * 0.5 + (n1.g - 0.5) * 0.26;
   float m1 = abs(fract(corre) - 0.5);
   float presenca = smoothstep(0.40, 0.66, texture(uRuido, q * 0.29 + 0.21).r);
   float gross = uVeio.y * (0.25 + 1.7 * presenca * n1.r * 1.6);
   float v1 = (1.0 - smoothstep(gross * 0.12, gross, m1)) * (0.25 + 0.75 * presenca);
   float halo = (1.0 - smoothstep(0.0, 0.17, m1)) * 0.26 * presenca;
   // veios finos cruzados
-  float corre2 = dot(q, vec3(-0.75, 0.55, 0.62)) * 2.1 + w.z * 2.3 + (n1.b - 0.5) * 0.12;
+  float corre2 = dot(q, vec3(-0.75, 0.55, 0.62)) * 2.9 + w.z * 1.3 + (n1.b - 0.5) * 0.08;
   float m2 = abs(fract(corre2) - 0.5);
   float v2 = (1.0 - smoothstep(0.0, uVeio.y * 0.42, m2)) * smoothstep(0.46, 0.70, n1.g);
   c = mix(c, uCorVeio2, v2 * uVeio.w);
@@ -233,7 +233,8 @@ export function criarMaterialMolde() {
         float linha = pow(f, 2.2);
         float corte = smoothstep(0.82, 1.0, abs(sin(vP.y * 3.14159 / 0.028)));
         float a = (linha * 0.85 + corte * 0.22 * (0.4 + f)) * uForca;
-        gl_FragColor = vec4(uCor, a); #include <colorspace_fragment>
+        gl_FragColor = vec4(uCor, a);
+        #include <colorspace_fragment>
       }`,
   });
 }

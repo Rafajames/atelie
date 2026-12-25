@@ -8,7 +8,7 @@
 
 export const obras = [
   {
-    id: 'vaso', nome: 'Vaso de jardim', autor: 'Ateliê', epoca: 'à moda clássica',
+    id: 'vaso-jardim', nome: 'Vaso de jardim', autor: 'Ateliê', epoca: 'à moda clássica',
     texto: 'Gomos na barriga, guirlanda de folhas e duas alças em voluta, no espírito do Vaso Médici. A boca é aberta e as alças são finas: chegue perto delas com golpes curtos.',
     arquivo: 'obras/vaso.bin', nx: 100, ny: 128, nz: 92, h: 0.0045, dificuldade: 3,
     miniatura: 'obras/vaso.webp', fonte: 'Modelado para o Ateliê', licenca: 'Original do projeto',

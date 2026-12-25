@@ -76,7 +76,7 @@ class Atelier {
     this.pedra.encher(obraId.length * 3 + pedraId.length);
     const iniciais = { roughed: ['ponteiro'], clawed: ['ponteiro', 'gradina'], chiseled: ['ponteiro', 'gradina', 'cinzel'] }[inicio] || [];
     for (const id of iniciais) { const F = FERRAMENTAS[id]; this.pedra.reduzir({ margem: F.margem, rugosidade: F.rugosidade, freq: F.freq, acab: F.acab }); }
-    this.jogo = { hits: 0, precisos: 0, streak: 0, chips: 0, cracks: 0, feitas: [false, false, false, false], trincas: [], quebrou: false, completo: false };
+    this.jogo = { hits: 0, precisos: 0, streak: 0, chips: 0, cracks: 0, feitas: [0, 1, 2, 3].map(i => i < iniciais.length), trincas: [], quebrou: false, completo: false };
     if (salvo) {
       try {
         const cab = new DataView(salvo); const n = cab.getUint32(0, true);
@@ -417,7 +417,7 @@ class Atelier {
         if (e[i] >= FIM) { this._varrer(i); break; }
         break;
       }
-      if (J.feitas[2] && !J.feitas[3] && e[3] >= 0.96) this._varrer(3);
+      if (J.feitas[2] && !J.feitas[3] && e[3] >= 0.93) this._varrer(3);
     }
     this._emitirEstado();
   }
