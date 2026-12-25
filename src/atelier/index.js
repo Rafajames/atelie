@@ -17,7 +17,7 @@ export const som = somMod?.som || mudo;
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const NOMES = ['desbaste', 'forma', 'detalhe', 'polimento'];
-const FIM = 0.94; // a partir daqui o resto da etapa sai sozinho, numa varrida
+const FIM = 0.90; // a partir daqui o resto da etapa sai sozinho, numa varrida
 
 export async function criarAtelier(op) { const a = new Atelier(op); await a.preparar(); return a; }
 
@@ -400,7 +400,7 @@ class Atelier {
   etapas() {
     const p = this.pedra; if (!p || this.livre) return null;
     const e = [0, 1, 2].map(i => (this.jogo.feitas[i] ? 1 : p.total[i] ? 1 - p.resta[i] / p.total[i] : 1));
-    e[3] = this.jogo.feitas[3] ? 1 : this.est ? lim(this.est.polido / 0.93, 0, 1) : 0;
+    e[3] = this.jogo.feitas[3] ? 1 : this.est ? lim(this.est.polido / 0.9, 0, 1) : 0;
     return e;
   }
   etapaAtual() { const e = this.etapas(); if (!e) return 0; const i = e.findIndex((v, k) => !this.jogo.feitas[k]); return i < 0 ? 3 : i; }
@@ -417,7 +417,7 @@ class Atelier {
         if (e[i] >= FIM) { this._varrer(i); break; }
         break;
       }
-      if (J.feitas[2] && !J.feitas[3] && e[3] >= 0.93) this._varrer(3);
+      if (J.feitas[2] && !J.feitas[3] && e[3] >= 0.96) this._varrer(3);
     }
     this._emitirEstado();
   }
@@ -475,37 +475,61 @@ class Atelier {
     if (this._tAuto <= 0 || !this._autoAlvo) {
       this._tAuto = F.bate ? F.ritmo * 1.0 : 0.16;
       const a = this._procurar(F);
-      if (a) { this._autoAlvo = a; this._vazio = 0; } else { this._vazio = (this._vazio || 0) + 1; if (this._vazio > 1) { this.girar(0.55); this._tAuto = 0.45; this._vazio = 0; } }
+      if (a?.g) { this._autoAlvo = a; this._vazio = 0; }
+      else if (a) { // o que falta está do outro lado: gira a peça até lá
+        this._autoAlvo = null; this.maos.esfregando *= 0.5;
+        let d = -a.az - this.ang; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+        this.angAlvo = this.ang + d; this.camAlvo.incl = a.incl; this._tAuto = 0.35 + Math.abs(d) * 0.16;
+      } else { this._autoAlvo = null; this._vazio = (this._vazio || 0) + 1; if (this._vazio > 6) { this._vazio = 0; this._varrerSobra(); } }
     }
     if (this._autoAlvo) {
       const h = this._paraMundo(this._autoAlvo);
-      if (h.nm.z < 0.02) { this._autoAlvo = null; return; }
+      if (h.nm.dot(this._dirCam(h.pm)) < 0.02) { this._autoAlvo = null; return; }
       this.mira = h; this._apontar(h);
       if (!F.bate) this._esfregar(dt);
     }
   }
-  // Procura na malha um ponto virado para a câmera que ainda precise desta ferramenta.
+  _dirCam(p) { return (this._dc = this._dc || V(0, 0, 0)).copy(this.camera.position).sub(p).normalize(); }
+  // Procura na malha onde esta ferramenta ainda tem serviço. Devolve um ponto à
+  // vista, ou o ângulo do lado que mais precisa de trabalho.
   _procurar(F) {
     const p = this.pedra, c = Math.cos(this.ang), s = Math.sin(this.ang), ult = this._autoAlvo;
-    let melhor = null, nota = 0;
+    let melhor = null, nota = 0, frente = 0;
+    const cp = this.camera.position, cx = cp.x * c - cp.z * s, cz = cp.x * s + cp.z * c, cy = cp.y;
     const vis = this.malhas.filter(m => m.visible && m.geometry.attributes.position);
-    for (let q = 0; q < 420; q++) {
-      const m = vis[(Math.random() * vis.length) | 0], g = m.geometry, n = m.geometry.drawRange.count;
-      const v = g.index.array[(Math.random() * n) | 0];
+    const setor = new Float32Array(16), alto = new Float32Array(16), baixo = new Float32Array(16);
+    for (let q = 0; q < 640; q++) {
+      const g = vis[(Math.random() * vis.length) | 0].geometry, v = g.index.array[(Math.random() * g.drawRange.count) | 0];
       const N = g.attributes.normal.array, D = g.attributes.dados.array, P = g.attributes.position.array;
-      const nz = (-N[v * 4] * s + N[v * 4 + 2] * c) / 127;
-      if (nz < 0.22) continue;
       const sobra = (D[v * 4 + 2] - 64) / 16, ac = D[v * 4];
-      let val = F.bate ? sobra - F.margem - 0.75 : (F.id === 'grosa' ? 165 - ac : 246 - ac) / 40;
+      let val = F.bate ? sobra - F.margem - 0.75 : (F.id === 'grosa' ? 160 - ac : 238 - ac) / 40;
       if (val <= 0) continue;
-      val = Math.min(val, 4) * (0.6 + nz * 0.5);
-      if (ult) { const d = Math.hypot(P[v * 3] - ult.p[0], P[v * 3 + 1] - ult.p[1], P[v * 3 + 2] - ult.p[2]); val *= 1 / (0.06 + d); }
+      val = Math.min(val, 3);
+      const nx = N[v * 4] / 127, ny = N[v * 4 + 1] / 127, nz0 = N[v * 4 + 2] / 127;
+      const az = Math.atan2(Math.abs(ny) > 0.8 ? P[v * 3] : nx, Math.abs(ny) > 0.8 ? P[v * 3 + 2] : nz0), b = ((Math.round((az / (2 * Math.PI)) * 16) % 16) + 16) % 16;
+      setor[b] += val; if (ny > 0.75) alto[b] += val; else if (ny < -0.6) baixo[b] += val;
+      let vx = cx - P[v * 3], vy = cy - P[v * 3 + 1], vz = cz - P[v * 3 + 2]; const vm = Math.hypot(vx, vy, vz) || 1;
+      const nz = (nx * vx + ny * vy + nz0 * vz) / vm;
+      if (nz < 0.25) continue;
+      frente += val;
+      val *= 0.6 + nz * 0.5;
+      if (ult) { const d = Math.hypot(P[v * 3] - ult.p[0], P[v * 3 + 1] - ult.p[1], P[v * 3 + 2] - ult.p[2]), w = (d - 0.05) / 0.06; val *= Math.exp(-w * w) + 0.12; }
       if (val > nota) { nota = val; melhor = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; }
     }
-    if (!melhor) return null;
+    let total = 0, mx = 0, mi = 0;
+    for (let i = 0; i < 16; i++) { const v = setor[i] + 0.7 * (setor[(i + 1) & 15] + setor[(i + 15) & 15]); total += setor[i]; if (v > mx) { mx = v; mi = i; } }
+    if (total <= 0) return null;
+    if (!melhor || frente < total * 0.14) {
+      if (performance.now() - (this._tGiro || 0) > 0 || !melhor) {
+        const t = setor[mi] || 1;
+        return { az: (mi / 16) * 2 * Math.PI, incl: alto[mi] > t * 0.5 ? 0.78 : baixo[mi] > t * 0.5 ? -0.06 : 0.2 };
+      }
+    }
     const g = p.paraGrade(...melhor);
     return { p: melhor, g, n: p.normal(...g, 1.2), nl: p.normal(...g, 4) };
   }
+  // Quando não acha mais nada à vista, termina a etapa em curso.
+  _varrerSobra() { const e = this.etapaAtual(); if (!this.varrendo && !this.jogo.feitas[e]) this._varrer(e); }
 
   // ---------- quadro ----------
   tamanho() {

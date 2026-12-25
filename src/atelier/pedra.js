@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 // Aparência de cada pedra. As regras (dureza etc.) ficam em src/data.js.
 export const APARENCIA = {
-  carrara: { a: '#efece6', b: '#d3d5d8', veio: '#7d858e', veio2: '#b3b6ba', escala: 2.3, largura: 0.030, forca: 0.62, fino: 0.38, nuvem: 0.75, polido: 0.13, sss: 1, po: '#f6f4ef' },
+  carrara: { a: '#ebe6de', b: '#c6c9cd', veio: '#6b747f', veio2: '#a3a8ae', escala: 2.3, largura: 0.036, forca: 0.72, fino: 0.45, nuvem: 0.9, polido: 0.13, sss: 1, po: '#f6f4ef' },
   nero: { a: '#141417', b: '#26262b', veio: '#efeae0', veio2: '#8b8a88', escala: 2.0, largura: 0.020, forca: 0.95, fino: 0.5, nuvem: 0.6, polido: 0.09, sss: 0.15, po: '#a5a5aa' },
   rosa: { a: '#ecc9b8', b: '#d9a08c', veio: '#9c5c4c', veio2: '#f6e4da', escala: 2.1, largura: 0.026, forca: 0.55, fino: 0.42, nuvem: 0.95, polido: 0.15, sss: 0.9, po: '#f5e2d8' },
   sabao: { a: '#84917f', b: '#5e6d61', veio: '#3f4d45', veio2: '#a5ae98', escala: 2.6, largura: 0.035, forca: 0.45, fino: 0.5, nuvem: 1, polido: 0.34, sss: 0.35, po: '#c3cabd' },
@@ -119,7 +119,7 @@ float marcas(vec3 p, vec3 n, float f, float px) {
   float wg = smoothstep(0.14, 0.24, f) * (1.0 - smoothstep(0.36, 0.44, f));
   float wc = smoothstep(0.36, 0.44, f) * (1.0 - smoothstep(0.56, 0.62, f));
   float wr = smoothstep(0.56, 0.62, f) * (1.0 - smoothstep(0.70, 0.86, f));
-  if (wp > 0.01) h += wp * ((texture(uRuido, p * 8.0).r - 0.5) * 0.0085 + (texture(uRuido, p * 21.0).b - 0.5) * 0.0026 * (1.0 - smoothstep(0.0006, 0.0022, px)));
+  if (wp > 0.01) h += wp * ((texture(uRuido, p * 8.0).r - 0.5) * 0.0085 + (texture(uRuido, p * 21.0).b - 0.5) * 0.0019 * (1.0 - smoothstep(0.0006, 0.0022, px)));
   if (wg + wc > 0.01) {
     vec2 q = plano(p, n);
     vec2 t = (texture(uRuido, p * 3.1).rg - 0.5) * 0.05;
@@ -130,7 +130,7 @@ float marcas(vec3 p, vec3 n, float f, float px) {
     float a = (sorteio(cel) - 0.5) * 1.5 + 0.9;
     vec2 d = vec2(cos(a), sin(a));
     float r = dot(q, vec2(-d.y, d.x));
-    if (wg > 0.01) h += wg * (0.00100 * borda * (1.0 - smoothstep(0.0011, 0.0034, px)) * (abs(sin(r * 3.14159 / 0.0066 + sorteio(cel + 3.0) * 6.0)) - 0.64) + (texture(uRuido, p * 26.0).b - 0.5) * 0.0010 * (1.0 - smoothstep(0.0006, 0.0022, px)));
+    if (wg > 0.01) h += wg * (0.00066 * borda * (1.0 - smoothstep(0.0011, 0.0034, px)) * (abs(sin(r * 3.14159 / 0.0066 + sorteio(cel + 3.0) * 6.0)) - 0.64) + (texture(uRuido, p * 26.0).b - 0.5) * 0.0010 * (1.0 - smoothstep(0.0006, 0.0022, px)));
     if (wc > 0.01) { float x = fract(r / 0.0145 + sorteio(cel + 5.0)); h += wc * (0.00085 * borda * (1.0 - smoothstep(0.0014, 0.0045, px)) * (x < 0.9 ? x / 0.9 - 0.5 : 0.5 - (x - 0.9) * 10.0) + (texture(uRuido, p * 30.0).b - 0.5) * 0.0004 * (1.0 - smoothstep(0.0005, 0.0018, px))); }
   }
   if (wr > 0.01) h += wr * (1.0 - smoothstep(0.0004, 0.0016, px)) * ((texture(uRuido, p * vec3(60.0, 17.0, 60.0)).b - 0.5) * 0.00042 + (texture(uRuido, p * vec3(19.0, 63.0, 29.0) + 0.3).b - 0.5) * 0.00036);
@@ -163,7 +163,7 @@ export function criarMaterialPedra() {
         float bruto = 1.0 - smoothstep(0.30, 0.66, acab);
         float polimento = smoothstep(0.66, 0.97, acab);
         // pedra esmagada fica esbranquiçada; polida, funda e viva
-        pedra = mix(pedra, mix(pedra, uCorPo, 0.55), bruto * 0.75);
+        pedra = mix(pedra, uCorPo, bruto * 0.30);
         pedra = mix(pedra, pow(pedra, vec3(1.16)), polimento);
         float gizF = smoothstep(0.55, 1.5, sobra - uGuia.y) * uGuia.x;
         if (gizF > 0.01) {
