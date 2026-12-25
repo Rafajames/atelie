@@ -59,7 +59,7 @@ export class Maos {
     this.recuo = 0; this.velRecuo = 0;
     this.phi = 0.4; this.phiMax = 0.7; this.c = -1; this.periodo = 0.33;
     this.ativo = false; this.querBater = 0; this.segurando = false;
-    this.escondido = 0; this.alvoEscondido = 0; this.t = 0; this.chegada = 0;
+    this.amplitude = 1; this.cotD = COTOVELO_D.clone(); this.escondido = 0; this.alvoEscondido = 0; this.t = 0; this.chegada = 0;
     this.aoContato = null;
     this.esfregando = 0;
     this.yawE = 0; this.yawD = 0; this.yawL = 0; this.ergue = 0; this._qy = new THREE.Quaternion(); this._qx = new THREE.Quaternion();
@@ -102,12 +102,25 @@ export class Maos {
     this.ferramenta(this.ferr);
   }
 
+  // O antebraço passa na frente da pedra mesmo quando a mão trabalha num buraco:
+  // só a profundidade muda, e só longe dos dedos.
+  _frente(s, uMao) {
+    s.uniforms.uMao = uMao;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform vec3 uMao;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #ifndef SO_SOMBRA
+        { float recua = 0.16 * smoothstep(0.055, 0.17, distance(vMundo, uMao));
+          vec4 perto = projectionMatrix * vec4(mvPosition.xyz * (1.0 - recua / max(0.2, length(mvPosition.xyz))), 1.0);
+          gl_Position.z = perto.z / perto.w * gl_Position.w; }
+        #endif`);
+  }
+
   // Tecido da manga que se desfaz com a distância da mão.
   _manga(mat, uMao) {
     const m = mat.clone(); m.transparent = true;
     m.onBeforeCompile = s => {
-      s.uniforms.uMao = uMao;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      this._frente(s, uMao);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform vec3 uMao;').replace('#include <opaque_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(0.235, 0.42, distance(vMundo, uMao));\nif (diffuseColor.a < 0.01) discard;\n#include <opaque_fragment>');
     };
     return m;
@@ -116,9 +129,9 @@ export class Maos {
   // A sombra do braço também termina na manga.
   _sombraMao(uMao, ate = 0.27, op = {}) {
     const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...op });
+    if (!op.transparent) m.defines = { SO_SOMBRA: 1 };
     m.onBeforeCompile = s => {
-      s.uniforms.uMao = uMao;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      this._frente(s, uMao);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform vec3 uMao;').replace('void main() {', 'void main() {\nif (distance(vMundo, uMao) > ' + ate.toFixed(3) + ') discard;');
     };
     return m;
@@ -165,22 +178,27 @@ export class Maos {
   repousar(ja = false) {
     this.trabalhando = false;
     const f = FERRAMENTAS[this.ferr];
-    this.alvoP.set(f.bate ? -0.10 : 0.10, -0.045, 0.35);
     const a = this._y.set(0, 0.62, 0.78).normalize();
+    // o motor diz onde a mão descansa na tela, logo acima da bandeja de ferramentas
+    const d = this.descanso?.(f.bate);
+    if (d) this.alvoP.copy(d).addScaledVector(a, f.bate ? -COMPRIMENTO : 0);
+    else this.alvoP.set(f.bate ? -0.10 : 0.10, -0.045, 0.35);
     const x = this._x.set(1, 0, 0).addScaledVector(a, -a.x).normalize();
     const z = this._z.crossVectors(x, a);
     this._m.makeBasis(x, a, z);
     this.alvoQ.setFromRotationMatrix(this._m);
     if (ja) { this.p.copy(this.alvoP); this.q.copy(this.alvoQ); }
   }
+  // Celular em pé: gesto mais curto e braço mais junto do corpo, para o martelo caber na tela.
+  retrato(sim) { this.amplitude = sim ? 0.66 : 1; this.cotD.x = sim ? 0.22 : COTOVELO_D.x; }
   esconder(sim) { this.alvoEscondido = sim ? 1 : 0; }
 
   // Começa a bater: periodo em segundos, forca 0..1.
   comecar(periodo, forca) {
-    this.periodo = periodo; this.phiMax = 0.30 + 0.62 * forca; this.forca = forca;
+    this.periodo = periodo; this.phiMax = this.amplitude * (0.30 + 0.62 * forca); this.forca = forca;
     if (!this.segurando) { this.querBater = Math.max(this.querBater, 1); this.segurando = true; if (this.c < 0) { this.c = 0.70; this.espera = 0.05; } }
   }
-  ajustar(periodo, forca) { this.periodo = periodo; this.phiMax = 0.30 + 0.62 * forca; this.forca = forca; }
+  ajustar(periodo, forca) { this.periodo = periodo; this.phiMax = this.amplitude * (0.30 + 0.62 * forca); this.forca = forca; }
   soltar() { this.segurando = false; }
   get ocupado() { return this.c >= 0; }
 
@@ -262,7 +280,7 @@ export class Maos {
       const topo = V(0, COMPRIMENTO, 0).applyQuaternion(this.q).add(this.esq.position);
       this.uMaoD.value.set(0.17, 0, 0).applyQuaternion(this.dir.quaternion).add(topo);
       this.dir.position.copy(topo);
-      this.yawD = this._virar(this.yawD, ANTE_D, COTOVELO_D, topo, -1.0, 0.55, dt);
+      this.yawD = this._virar(this.yawD, ANTE_D, this.cotD, topo, -1.0, 0.55, dt);
       this.dir.quaternion.copy(this.q).multiply(this._qy.setFromAxisAngle(EIXO_Y, this.yawD)).multiply(this._qx.setFromAxisAngle(EIXO_X, -this.ergue));
       // o martelo gira no punho e a mão sobe um pouco: assim o braço não sai da tela
       const px = 0.205, py = -0.01, a = -this.phi;

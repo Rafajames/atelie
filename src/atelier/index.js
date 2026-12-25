@@ -42,6 +42,7 @@ class Atelier {
     this.part.aoPousar = s => { const t = performance.now(); if (t - (this._tCaco || 0) > 55) { this._tCaco = t; som.cacoCaindo?.(lim(s / 0.01, 0.1, 1)); } };
     this.maos = new Maos(this.scene);
     this.maos.aoContato = () => this.contato();
+    this.maos.descanso = bate => this._descanso(bate);
     this.ang = 0; this.angVel = 0; this.angAlvo = null;
     this.ferr = 'ponteiro'; this.forcaV = 0.65; this.modoV = 'esculpir';
     this.ponteiros = new Map(); this.esculpindo = false; this.mira = null;
@@ -166,7 +167,7 @@ class Atelier {
     const d = this.dim || { w: 0.4, a: 0.56, p: 0.4 };
     const vf = Math.tan((this.camera.fov * Math.PI) / 360);
     const util = this.margensTela ? 1 - (this.margensTela.topo + this.margensTela.base) / Math.max(1, this.canvas.clientHeight) : a < 0.8 ? 0.62 : 0.72;
-    const fw = (d.w * 0.5 * 1.26) / (vf * a) + d.p * 0.35, fh = (d.a * 0.5 * 1.18) / (vf * Math.max(0.4, util)) + d.p * 0.35;
+    const fw = (d.w * 0.5 * 1.38) / (vf * a) + d.p * 0.35, fh = (d.a * 0.5 * 1.18) / (vf * Math.max(0.4, util)) + d.p * 0.35;
     Object.assign(this.camAlvo, { incl: 0.20, dist: lim(Math.max(fw, fh), 0.8, 2.6), y: d.a * 0.5 });
     this.distBase = this.camAlvo.dist;
     if (ja) Object.assign(this.cam, this.camAlvo);
@@ -272,6 +273,17 @@ class Atelier {
     this.mira = null;
   }
 
+  // Ponto do mundo onde a cabeça do cinzel (ou a lixa) descansa, medido na tela.
+  _descanso(bate) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, m = this.margensTela || { topo: 60, base: 150, esq: 0, dir: 0 };
+    if (!w || !h) return null;
+    const em = w / h < 0.8, livre = w - (m.esq || 0) - (m.dir || 0);
+    const x = (m.esq || 0) + livre * (bate ? (em ? 0.25 : 0.40) : 0.72), y = h - Math.max(m.base || 0, 20) - (bate ? (em ? 34 : 70) : 30);
+    this.raycaster.setFromCamera({ x: (x / w) * 2 - 1, y: -(y / h) * 2 + 1 }, this.camera);
+    const o = this.raycaster.ray.origin, d = this.raycaster.ray.direction, t = (0.44 - o.z) / d.z;
+    return t > 0 && t < 4 ? V(o.x + d.x * t, o.y + d.y * t, 0.44) : null;
+  }
+
   // Ponto da pedra sob o dedo. No toque, o golpe sai um pouco acima do dedo para dar para ver.
   _mirarTela(p) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -324,7 +336,7 @@ class Atelier {
     // golpe perto da base não pode roer o prato
     const r = this.pedra.golpe({ c: h.g, n: nl, t, forma, margem: this.livre ? 0 : F.margem, rugosidade: this.livre ? 0 : F.rugosidade, freq: F.freq, acab: F.acab });
     J.hits++;
-    if (tipo === 'preciso') { J.precisos++; J.streak++; } else J.streak = 0;
+    if (tipo === 'preciso') { J.precisos++; if (!this.autoV) J.streak++; } else J.streak = 0;
     let texto = '', lascou = 0;
     const noLimite = !this.livre && r.tirou < 12 && r.alisou < 40;
     if (tipo === 'forte') {
@@ -389,7 +401,7 @@ class Atelier {
     if (Math.random() < 0.5) this.part.poeira(h.pm, h.nm, 1, 0.035, 0.07 + 0.05 * fo, 0.12);
     som.raspar?.({ ferramenta: this.ferr, velocidade: 0.4 + 0.6 * fo });
     J.toques = (J.toques || 0) + passo;
-    if (J.toques > 0.5) { J.toques = 0; J.hits++; if (fo >= fx.lo - 0.02 && fo <= fx.hi + 0.02) { J.precisos++; J.streak++; } else J.streak = 0; }
+    if (J.toques > 0.5) { J.toques = 0; J.hits++; if (fo >= fx.lo - 0.02 && fo <= fx.hi + 0.02) { J.precisos++; if (!this.autoV) J.streak++; } else J.streak = 0; }
     const agora = performance.now();
     if (agora - (this._tErr || 0) > 2600) {
       if (!this.livre && sobra > 2.4) { this._tErr = agora; this.aoEvento({ tipo: 'golpe', resultado: 'errada', texto: 'Ainda tem pedra sobrando aqui. Volte ao cinzel antes de alisar.' }); }
@@ -472,10 +484,12 @@ class Atelier {
     const sug = this.sugerida();
     if (sug && sug !== this.ferr && (!this.permitidas || this.permitidas.includes(sug))) { this.maos.soltar(); this.ferramenta(sug); this.aoEvento({ tipo: 'ferramenta', ferramenta: sug }); }
     const F = FERRAMENTAS[this.ferr], fx = this.faixa;
-    this.forcaV += (fx.ideal - this.forcaV) * Math.min(1, dt * 6);
+    // o artesão é bom, mas a mão só firma com o nível de quem comanda a oficina
+    this.forcaV += (lim(fx.ideal + (this._mao || 0), 0.05, 1) - this.forcaV) * Math.min(1, dt * 14);
     this._tAuto = (this._tAuto || 0) - dt;
     if (this._tAuto <= 0 || !this._autoAlvo) {
       this._tAuto = F.bate ? F.ritmo * 1.0 : 0.16;
+      this._mao = (Math.random() + Math.random() + Math.random() - 1.5) * lim(0.23 - 0.02 * (this.nivel || 1), 0.05, 0.21);
       const a = this._procurar(F);
       if (a?.g) { this._autoAlvo = a; this._vazio = 0; }
       else if (a) { // o que falta está do outro lado: gira a peça até lá
@@ -544,7 +558,8 @@ class Atelier {
     c.updateProjectionMatrix();
     this.part.poMat.uniforms.uEsc.value = (h * this.dpr) / (2 * Math.tan((c.fov * Math.PI) / 360));
     if (this.dim && this._aspAnt && Math.abs(this._aspAnt - w / h) > 0.05) this.recentrar();
-    this._aspAnt = w / h;
+    this._aspAnt = w / h; this.maos.retrato(w / h < 0.8);
+    if (this.pronto && !this.esculpindo && !this.autoV) this.maos.repousar();
   }
   _luzVista(cam) { this.mat.userData.u.uLuzDir.value.copy(this.cena.dirLuz).transformDirection(cam.matrixWorldInverse); }
   _qualidade(ms) {
