@@ -12,6 +12,7 @@ const EIXO_X = new THREE.Vector3(1, 0, 0), EIXO_Y = new THREE.Vector3(0, 1, 0);
 // centro da mão e direção do antebraço no espaço da ferramenta, e onde fica cada cotovelo
 const ANTE_E = { m: V(-0.03, 0.10, 0.02), d: V(-0.29, -0.21, 0.59).normalize() };
 const ANTE_D = { m: V(0.17, 0.0, 0.0), d: V(0.10, -0.09, 0.69).normalize() };
+const ANTE_L = { m: V(-0.01, 0.05, 0.02), d: V(-0.25, 0.17, 0.59).normalize() }, COTOVELO_L = V(0.10, 0.12, 1.0);
 const COTOVELO_E = V(-0.36, -0.30, 0.95), COTOVELO_D = V(0.42, -0.30, 0.95);
 
 // ---------- modelo simples, usado só se o GLB não carregar ----------
@@ -61,7 +62,7 @@ export class Maos {
     this.escondido = 0; this.alvoEscondido = 0; this.t = 0; this.chegada = 0;
     this.aoContato = null;
     this.esfregando = 0;
-    this.yawE = 0; this.yawD = 0; this.ergue = 0; this._qy = new THREE.Quaternion(); this._qx = new THREE.Quaternion();
+    this.yawE = 0; this.yawD = 0; this.yawL = 0; this.ergue = 0; this._qy = new THREE.Quaternion(); this._qx = new THREE.Quaternion();
     this.uMaoE = { value: V() }; this.uMaoD = { value: V() };
     this._x = V(); this._y = V(); this._z = V(); this._m = new THREE.Matrix4(); this._v = V(); this._u = V();
     this.repousar(true);
@@ -81,11 +82,21 @@ export class Maos {
       this.nos[n] = o;
     }
     for (const [n, o] of Object.entries(this.nos)) {
+      const previas = [];
       o.traverse(m => {
         if (!m.isMesh) return;
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-        if (n.startsWith('Mao') && /linho/i.test(m.material.name)) { m.castShadow = false; m.material = this._manga(m.material, n === 'MaoMartelo' ? this.uMaoD : this.uMaoE); m.renderOrder = 6; }
+        if (n.startsWith('Mao')) {
+          const uMao = n === 'MaoMartelo' ? this.uMaoD : this.uMaoE;
+          m.material = this._manga(m.material, uMao); m.renderOrder = 6;
+          m.customDepthMaterial = this._sombraMao(uMao);
+          // antes da cor, só a profundidade: a manga translúcida não mostra o próprio avesso
+          const antes = new THREE.Mesh(m.geometry, this._sombraMao(uMao, 0.41, { colorWrite: false, transparent: true }));
+          antes.position.copy(m.position); antes.quaternion.copy(m.quaternion); antes.scale.copy(m.scale);
+          antes.renderOrder = 5; antes.frustumCulled = false; previas.push([m.parent, antes]);
+        }
       });
+      previas.forEach(([pai, m]) => pai.add(m));
       (['Marreta', 'Maceta', 'MaoMartelo'].includes(n) ? this.balanco : this.esq).add(o);
     }
     this.ferramenta(this.ferr);
@@ -98,6 +109,17 @@ export class Maos {
       s.uniforms.uMao = uMao;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform vec3 uMao;').replace('#include <opaque_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(0.235, 0.42, distance(vMundo, uMao));\nif (diffuseColor.a < 0.01) discard;\n#include <opaque_fragment>');
+    };
+    return m;
+  }
+
+  // A sombra do braço também termina na manga.
+  _sombraMao(uMao, ate = 0.27, op = {}) {
+    const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...op });
+    m.onBeforeCompile = s => {
+      s.uniforms.uMao = uMao;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform vec3 uMao;').replace('void main() {', 'void main() {\nif (distance(vMundo, uMao) > ' + ate.toFixed(3) + ') discard;');
     };
     return m;
   }
@@ -163,15 +185,16 @@ export class Maos {
   get ocupado() { return this.c >= 0; }
 
   // Ângulo em volta do cabo que melhor alinha o antebraço com o cotovelo.
-  _virar(atual, ante, cotovelo, base, min, max, dt) {
+  _virar(atual, ante, cotovelo, base, min, max, dt, passos = 14) {
     let melhor = atual, nota = -9;
-    for (let i = 0; i <= 14; i++) {
-      const th = min + ((max - min) * i) / 14, c = Math.cos(th), s = Math.sin(th);
+    for (let i = 0; i <= passos; i++) {
+      const th = min + ((max - min) * i) / passos, c = Math.cos(th), s = Math.sin(th);
       const m = this._v.set(ante.m.x * c + ante.m.z * s, ante.m.y, -ante.m.x * s + ante.m.z * c).applyQuaternion(this.q).add(base);
       const d = this._u.set(ante.d.x * c + ante.d.z * s, ante.d.y, -ante.d.x * s + ante.d.z * c).applyQuaternion(this.q);
       const n = d.dot(m.subVectors(cotovelo, m).normalize());
       if (n > nota) { nota = n; melhor = th; }
     }
+    if (max > 3) { while (melhor - atual > Math.PI) melhor -= 2 * Math.PI; while (melhor - atual < -Math.PI) melhor += 2 * Math.PI; }
     return atual + (melhor - atual) * (1 - Math.exp(-dt * 10));
   }
 
@@ -224,6 +247,10 @@ export class Maos {
     if (this.nos.MaoCinzel) {
       const m = this.nos.MaoCinzel; m.quaternion.setFromAxisAngle(EIXO_Y, this.yawE).multiply(this._qx.setFromAxisAngle(EIXO_X, -this.ergue * 0.8));
       const y0 = this.ferr === 'grosa' ? 0.065 : 0; m.position.set(0, y0 + 0.10, 0).sub(this._v.set(0, 0.10, 0).applyQuaternion(m.quaternion));
+    }
+    if (this.nos.MaoLixa && this.ferr === 'lixa') {
+      this.yawL = this._virar(this.yawL, ANTE_L, COTOVELO_L, this.esq.position, -3.1, 3.1, dt, 40);
+      this.nos.MaoLixa.rotation.y = this.yawL; if (this.nos.Lixa) this.nos.Lixa.rotation.y = this.yawL;
     }
     // perto da base o antebraço levanta para não entrar na bancada
     const baixo = Math.min(1, Math.max(0, (0.30 - this.esq.position.y) / 0.26));

@@ -310,8 +310,10 @@ export class Pedra {
         }
         const fo = f[p];
         if (fo < ate) {
-          if (fo < acab.minimo) marca++;
-          else { const inc = taxa * w * 255; f[p] = min(ate, fo + max(1, inc)); alisou++; }
+          // por cima da marca do cinzel a lixa até pega, mas rende bem menos
+          let inc = taxa * w * 255;
+          if (fo < acab.minimo) { marca++; inc *= 0.3; } else alisou++;
+          f[p] = min(ate, fo + max(1, inc));
         }
       }
     }
